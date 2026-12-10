@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Quick Estimate — BUILDX</title>
+<style>
+:root{--primary:#1a3a5c;--secondary:#2980b9;--accent:#e67e22;--green:#27ae60;
+  --bg:#f0f4f8;--card:#fff;--text:#2c3e50;--muted:#7f8c8d;--border:#dce3ed;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(135deg,var(--primary),#1e5799);color:#fff;padding:16px 32px;display:flex;align-items:center;gap:14px;}
+header h1{font-size:1.4rem;font-weight:800;}
+nav{background:var(--primary);padding:0 32px;display:flex;gap:0;border-bottom:3px solid var(--accent);}
+nav a{color:#cde;padding:10px 16px;text-decoration:none;font-size:.85rem;font-weight:500;}
+nav a:hover{background:rgba(255,255,255,.15);color:#fff;}
+.container{max-width:900px;margin:32px auto;padding:0 20px;}
+.card{background:var(--card);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;margin-bottom:22px;}
+.card-header{background:linear-gradient(90deg,var(--primary),var(--secondary));color:#fff;padding:14px 22px;display:flex;align-items:center;gap:10px;}
+.card-header h3{font-size:1rem;font-weight:700;}
+.card-body{padding:24px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+label{font-size:.83rem;font-weight:700;color:var(--primary);}
+input,select{padding:10px 13px;border:2px solid var(--border);border-radius:8px;font-size:.9rem;}
+input:focus,select:focus{outline:none;border-color:var(--secondary);}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:12px 26px;border:none;border-radius:10px;font-size:.92rem;font-weight:700;cursor:pointer;transition:all .2s;text-decoration:none;}
+.btn-primary{background:linear-gradient(135deg,var(--secondary),var(--primary));color:#fff;}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(41,128,185,.4);}
+.btn-outline{background:#fff;border:2px solid var(--secondary);color:var(--secondary);}
+.result-box{display:none;}
+.cost-hero{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;border-radius:12px;padding:24px;text-align:center;margin-bottom:18px;}
+.cost-hero .main{font-size:2.6rem;font-weight:900;}
+.cost-hero .sub{font-size:.9rem;opacity:.85;margin-top:4px;}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;}
+.stat{background:var(--card);border-radius:10px;padding:14px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.06);border-top:3px solid var(--secondary);}
+.stat .val{font-size:1.4rem;font-weight:800;color:var(--primary);}
+.stat .lbl{font-size:.74rem;color:var(--muted);margin-top:3px;}
+.tbl{width:100%;border-collapse:collapse;font-size:.87rem;}
+.tbl th{background:var(--bg);padding:9px 12px;text-align:left;font-weight:700;color:var(--primary);border-bottom:2px solid var(--border);}
+.tbl td{padding:8px 12px;border-bottom:1px solid var(--border);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.ve-item{padding:10px 0;border-bottom:1px solid var(--border);font-size:.86rem;}
+.ve-item:last-child{border-bottom:none;}
+.ve-cat{font-weight:700;color:var(--secondary);margin-right:6px;}
+.saving{font-size:.78rem;color:var(--green);font-weight:700;}
+footer{background:var(--primary);color:#aac;text-align:center;padding:16px;font-size:.8rem;margin-top:40px;}
+#loading{display:none;text-align:center;padding:20px;color:var(--muted);}
+.spinner{border:3px solid var(--border);border-top:3px solid var(--secondary);border-radius:50%;width:32px;height:32px;animation:spin .7s linear infinite;margin:0 auto 10px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:640px){.form-grid,.form-grid-3,.two-col{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:1.8rem">⚡</span>
+  <div><h1>Quick Estimate — No DXF Required</h1>
+  <p style="font-size:.8rem;opacity:.8">IS-456 · NBC-2016 · CPWD DSR 2023 Thumb Rules</p></div>
+</header>
+<nav>
+  <a href="/">🏠 Home</a>
+  <a href="/quick-estimate" style="color:#fff">⚡ Quick Estimate</a>
+  <a href="/house-cost-calculator">🧮 Calculator</a>
+  <a href="/ml-metrics">📊 ML Metrics</a>
+  <a href="/rates-manager">💹 Rates</a>
+</nav>
+<div class="container">
+  <div class="card">
+    <div class="card-header"><span>⚡</span><h3>Instant Construction Cost Estimate</h3></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Built-Up Area (sqft)</label>
+          <input type="number" id="area_sqft" value="1500" min="100" max="100000"/>
+        </div>
+        <div class="form-group">
+          <label>Number of Floors</label>
+          <select id="floors">
+            <option value="1">G (Ground)</option>
+            <option value="2">G+1</option>
+            <option value="3">G+2</option>
+            <option value="4">G+3</option>
+            <option value="5">G+4</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label>Plan Type</label>
+          <select id="plan_type">
+            <option value="architectural">🏠 Architectural</option>
+            <option value="structural">🏗️ Structural</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>City / Region</label>
+          <select id="region">
+            <option value="bangalore">Bangalore</option>
+            <option value="mumbai">Mumbai</option>
+            <option value="delhi">Delhi NCR</option>
+            <option value="hyderabad">Hyderabad</option>
+            <option value="chennai">Chennai</option>
+            <option value="pune">Pune</option>
+            <option value="ahmedabad">Ahmedabad</option>
+            <option value="kolkata">Kolkata</option>
+            <option value="tier2">Tier-2 City</option>
+            <option value="tier3">Tier-3 / Rural</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Specification Grade</label>
+          <select id="spec">
+            <option value="economy">💰 Economy</option>
+            <option value="standard" selected>🏠 Standard</option>
+            <option value="premium">⭐ Premium</option>
+            <option value="luxury">👑 Luxury</option>
+            <option value="ultra">💎 Ultra-Luxury</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:18px;">
+        <label><input type="checkbox" id="include_gst" checked style="width:auto;margin-right:6px;"/> Include GST</label>
+      </div>
+      <button class="btn btn-primary" onclick="runQuickEstimate()">⚡ Get Instant Estimate</button>
+      &nbsp;
+      <a href="/" class="btn btn-outline">📁 Upload DXF Instead</a>
+    </div>
+  </div>
+
+  <div id="loading"><div class="spinner"></div><p>Computing estimate…</p></div>
+
+  <div class="result-box" id="result-box">
+    <div class="cost-hero" id="cost-hero"></div>
+    <div class="stats-row" id="stats-row"></div>
+    <div class="two-col" id="boq-section"></div>
+    <div class="card" id="ve-card" style="display:none;">
+      <div class="card-header"><span>💡</span><h3>Value Engineering</h3></div>
+      <div class="card-body" id="ve-body"></div>
+    </div>
+    <div class="card" id="phases-card" style="display:none;">
+      <div class="card-header"><span>📅</span><h3>Payment Schedule</h3></div>
+      <div class="card-body" id="phases-body"></div>
+    </div>
+    <div style="background:#fef9e7;border:1px solid #f0c020;border-radius:10px;padding:12px 16px;font-size:.8rem;color:#7d6608;">
+      ⚠️ Quick estimates use IS-456 thumb rules without DXF parsing. Upload a DXF for higher accuracy (±8% vs ±15%).
+    </div>
+  </div>
+</div>
+<footer>BUILDX © 2026 · IS-456:2000 · NBC-2016 · CPWD DSR 2023</footer>
+<script>
+async function runQuickEstimate(){
+  document.getElementById('loading').style.display='block';
+  document.getElementById('result-box').style.display='none';
+  const body={
+    area_sqft: parseFloat(document.getElementById('area_sqft').value),
+    floors: parseInt(document.getElementById('floors').value),
+    plan_type: document.getElementById('plan_type').value,
+    region: document.getElementById('region').value,
+    spec: document.getElementById('spec').value,
+    include_gst: document.getElementById('include_gst').checked
+  };
+  try{
+    const r = await fetch('/api/quick-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d = await r.json();
+    if(d.error){alert('Error: '+d.error);return;}
+    renderResult(d.estimate, body);
+  }catch(e){alert('Request failed: '+e);}
+  finally{document.getElementById('loading').style.display='none';}
+}
+
+function fmt(n){return '₹ '+Math.round(n).toLocaleString('en-IN');}
+
+function renderResult(e, input){
+  const tc=e.total_cost, twg=e.total_with_gst||tc;
+  document.getElementById('cost-hero').innerHTML=`
+    <div style="font-size:.85rem;opacity:.8;margin-bottom:6px">${input.area_sqft*input.floors} sqft · ${input.region} · ${input.spec} grade</div>
+    <div style="font-size:2.8rem;font-weight:900">${fmt(tc)}</div>
+    <div style="font-size:.9rem;opacity:.85;margin-top:4px">Total Cost (Excl. GST) · ${e.estimation_method}</div>
+    ${twg!==tc?`<div style="font-size:1.3rem;font-weight:700;margin-top:10px;padding:6px 18px;background:rgba(255,255,255,.15);border-radius:8px;display:inline-block">${fmt(twg)} Incl. GST</div>`:''}
+  `;
+  document.getElementById('stats-row').innerHTML=`
+    <div class="stat"><div class="val">${fmt(e.cost_per_sqft).replace('₹ ','₹')}</div><div class="lbl">per sqft</div></div>
+    <div class="stat"><div class="val">${fmt(e.material_total)}</div><div class="lbl">Material</div></div>
+    <div class="stat"><div class="val">${fmt(e.labour_total)}</div><div class="lbl">Labour</div></div>
+    <div class="stat"><div class="val">${fmt(e.overhead_total)}</div><div class="lbl">Overhead</div></div>
+    ${e.benchmark?`<div class="stat"><div class="val" style="font-size:1rem">${e.benchmark.rating}</div><div class="lbl">vs Market</div></div>`:''}
+  `;
+  // BOQ
+  const boq=e.boq_rows||[];
+  let boqHtml=`<div class="card"><div class="card-header"><span>📋</span><h3>Bill of Quantities</h3></div><div class="card-body"><table class="tbl"><tr><th>#</th><th>Description</th><th>Unit</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>`;
+  boq.forEach(r=>{boqHtml+=`<tr><td>${r.sl}</td><td>${r.description}</td><td>${r.unit}</td><td>${r.quantity.toLocaleString('en-IN',{maximumFractionDigits:2})}</td><td>₹${r.rate.toFixed(2)}</td><td>₹${Math.round(r.amount).toLocaleString('en-IN')}</td></tr>`;});
+  boqHtml+=`<tr style="background:#d5f5e3;font-weight:800"><td colspan="5">GRAND TOTAL</td><td>₹${Math.round(boq.reduce((s,r)=>s+r.amount,0)).toLocaleString('en-IN')}</td></tr></table></div></div>`;
+  // Quantities
+  let qtHtml=`<div class="card"><div class="card-header"><span>📦</span><h3>Material Quantities</h3></div><div class="card-body"><table class="tbl"><tr><th>Item</th><th>Qty</th></tr>`;
+  Object.entries(e.quantities||{}).forEach(([k,v])=>{qtHtml+=`<tr><td>${k}</td><td><b>${typeof v==='number'?v.toLocaleString('en-IN',{maximumFractionDigits:2}):v}</b></td></tr>`;});
+  qtHtml+=`</table></div></div>`;
+  document.getElementById('boq-section').innerHTML=boqHtml+qtHtml;
+
+  // Value Engineering
+  const ve=e.value_engineering||[];
+  if(ve.length){
+    document.getElementById('ve-card').style.display='block';
+    document.getElementById('ve-body').innerHTML=ve.map(t=>`<div class="ve-item"><span class="ve-cat">[${t.category}]</span>${t.tip}${t.saving_pct?` <span class="saving">~${t.saving_pct}% saving</span>`:''}</div>`).join('');
+  }
+  // Phases
+  const ph=e.work_phases||[];
+  if(ph.length){
+    document.getElementById('phases-card').style.display='block';
+    document.getElementById('phases-body').innerHTML=ph.map(p=>`<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:.85rem"><span style="min-width:200px">${p.phase}</span><div style="flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden"><div style="height:100%;width:${p.pct}%;background:linear-gradient(90deg,var(--secondary),var(--accent));border-radius:4px"></div></div><span style="min-width:36px;text-align:right">${p.pct}%</span><span style="min-width:110px;text-align:right">₹${Math.round(p.amount).toLocaleString('en-IN')}</span><span style="min-width:100px;text-align:right;color:var(--muted)">${p.timeline}</span></div>`).join('');
+  }
+  document.getElementById('result-box').style.display='block';
+  document.getElementById('result-box').scrollIntoView({behavior:'smooth'});
+}
+</script>
+</body>
+</html>

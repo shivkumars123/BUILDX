@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Rate Manager — BUILDX</title>
+<style>
+:root{--primary:#1a3a5c;--secondary:#2980b9;--accent:#e67e22;--green:#27ae60;
+  --bg:#f0f4f8;--card:#fff;--text:#2c3e50;--muted:#7f8c8d;--border:#dce3ed;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(135deg,var(--primary),#1e5799);color:#fff;padding:16px 32px;display:flex;align-items:center;gap:14px;}
+header h1{font-size:1.4rem;font-weight:800;}
+nav{background:var(--primary);padding:0 32px;display:flex;gap:0;border-bottom:3px solid var(--accent);}
+nav a{color:#cde;padding:10px 16px;text-decoration:none;font-size:.85rem;font-weight:500;}
+nav a:hover{background:rgba(255,255,255,.15);color:#fff;}
+.container{max-width:1000px;margin:30px auto;padding:0 20px;}
+.card{background:var(--card);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;margin-bottom:22px;}
+.card-header{background:linear-gradient(90deg,var(--primary),var(--secondary));color:#fff;padding:14px 22px;display:flex;align-items:center;gap:10px;}
+.card-header h3{font-size:1rem;font-weight:700;}
+.card-body{padding:22px;}
+.alert{padding:12px 16px;border-radius:8px;font-size:.87rem;margin-bottom:14px;}
+.alert-info{background:#e8f4fd;border-left:4px solid var(--secondary);}
+.alert-success{background:#d5f5e3;border-left:4px solid var(--green);display:none;}
+.rate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;}
+.rate-item{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:5px;}
+.rate-item label{font-size:.8rem;font-weight:700;color:var(--primary);}
+.rate-item .unit{font-size:.72rem;color:var(--muted);}
+.rate-item input{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:.9rem;}
+.rate-item input:focus{outline:none;border-color:var(--secondary);}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:11px 24px;border:none;border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;transition:all .2s;text-decoration:none;}
+.btn-primary{background:linear-gradient(135deg,var(--secondary),var(--primary));color:#fff;}
+.btn-primary:hover{transform:translateY(-2px);}
+.btn-outline{background:#fff;border:2px solid var(--secondary);color:var(--secondary);}
+.section-title{font-size:1rem;font-weight:700;color:var(--primary);margin:20px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--border);}
+footer{background:var(--primary);color:#aac;text-align:center;padding:16px;font-size:.8rem;margin-top:40px;}
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:1.8rem">💹</span>
+  <div><h1>Material Rate Manager</h1>
+  <p style="font-size:.8rem;opacity:.8">Live market rate updates · CPWD DSR 2023 base rates</p></div>
+</header>
+<nav>
+  <a href="/">🏠 Home</a>
+  <a href="/quick-estimate">⚡ Quick Estimate</a>
+  <a href="/house-cost-calculator">🧮 Calculator</a>
+  <a href="/ml-metrics">📊 ML Metrics</a>
+  <a href="/rates-manager" style="color:#fff">💹 Rates</a>
+</nav>
+<div class="container">
+  <div class="card">
+    <div class="card-header"><span>💹</span><h3>Material Rate Management — Q4 2024</h3></div>
+    <div class="card-body">
+      <div class="alert alert-info">
+        ℹ️ Rates are sourced from CPWD DSR 2023, Karnataka PWD, and Q4 2024 market surveys.
+        Update individual rates below and click <b>Apply Rates</b> to use them for all new estimates in this session.
+      </div>
+      <div class="alert alert-success" id="success-msg">✅ Rates updated successfully! New estimates will use these values.</div>
+
+      <div class="section-title">🏗️ Structural Materials</div>
+      <div class="rate-grid" id="structural-rates"></div>
+
+      <div class="section-title">🧱 Masonry & Finishes</div>
+      <div class="rate-grid" id="masonry-rates"></div>
+
+      <div class="section-title">🚪 Doors, Windows & MEP</div>
+      <div class="rate-grid" id="mep-rates"></div>
+
+      <div class="section-title">👷 Labour Rates (per sqft BUA)</div>
+      <div class="rate-grid" id="labour-rates"></div>
+
+      <div style="display:flex;gap:12px;margin-top:22px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="applyRates()">✅ Apply Rates to Estimator</button>
+        <button class="btn btn-outline" onclick="resetRates()">🔄 Reset to CPWD Defaults</button>
+        <a href="/api/rates" target="_blank" class="btn btn-outline">📥 View Current JSON</a>
+        <a href="/api/benchmarks" target="_blank" class="btn btn-outline">📈 View Benchmarks</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span>📈</span><h3>Market Rate Trends (Q4 2024)</h3></div>
+    <div class="card-body">
+      <table style="width:100%;border-collapse:collapse;font-size:.87rem;">
+        <tr style="background:var(--bg);"><th style="padding:8px 12px;text-align:left;border-bottom:2px solid var(--border);">Material</th><th style="padding:8px 12px;border-bottom:2px solid var(--border);">Q2 2024</th><th style="padding:8px 12px;border-bottom:2px solid var(--border);">Q4 2024</th><th style="padding:8px 12px;border-bottom:2px solid var(--border);">Change</th><th style="padding:8px 12px;border-bottom:2px solid var(--border);">Source</th></tr>
+        <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px">Cement OPC 53 (per bag)</td><td style="padding:8px 12px">₹370</td><td style="padding:8px 12px">₹400</td><td style="padding:8px 12px;color:#27ae60">+8.1%</td><td style="padding:8px 12px;color:var(--muted)">UltraTech/ACC</td></tr>
+        <tr style="background:var(--bg);border-bottom:1px solid var(--border)"><td style="padding:8px 12px">Steel TMT Fe500D (per kg)</td><td style="padding:8px 12px">₹62</td><td style="padding:8px 12px">₹68</td><td style="padding:8px 12px;color:#27ae60">+9.7%</td><td style="padding:8px 12px;color:var(--muted)">SAIL/TATA Steel</td></tr>
+        <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px">M-Sand (per m³)</td><td style="padding:8px 12px">₹1,200</td><td style="padding:8px 12px">₹1,400</td><td style="padding:8px 12px;color:#27ae60">+16.7%</td><td style="padding:8px 12px;color:var(--muted)">Karnataka SCA</td></tr>
+        <tr style="background:var(--bg);border-bottom:1px solid var(--border)"><td style="padding:8px 12px">Aggregate 20mm (per m³)</td><td style="padding:8px 12px">₹1,400</td><td style="padding:8px 12px">₹1,600</td><td style="padding:8px 12px;color:#27ae60">+14.3%</td><td style="padding:8px 12px;color:var(--muted)">CPWD DSR 2023</td></tr>
+        <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px">RMC M25 (per m³)</td><td style="padding:8px 12px">₹5,600</td><td style="padding:8px 12px">₹6,200</td><td style="padding:8px 12px;color:#27ae60">+10.7%</td><td style="padding:8px 12px;color:var(--muted)">ACC RMC</td></tr>
+        <tr style="background:var(--bg);border-bottom:1px solid var(--border)"><td style="padding:8px 12px">Mason Labour (per sqft)</td><td style="padding:8px 12px">₹45</td><td style="padding:8px 12px">₹52</td><td style="padding:8px 12px;color:#27ae60">+15.6%</td><td style="padding:8px 12px;color:var(--muted)">CPWD + escalation</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<footer>BUILDX © 2026 · Rate sources: CPWD DSR 2023, Karnataka PWD, Q4 2024 market survey</footer>
+<script>
+const RATE_DEFS = {
+  structural: [
+    {key:'cement',label:'Cement OPC 53',unit:'₹/bag (50kg)',default:400},
+    {key:'steel',label:'Steel TMT Fe500D',unit:'₹/kg',default:68},
+    {key:'sand_msand',label:'M-Sand',unit:'₹/m³',default:1400},
+    {key:'aggregate_20mm',label:'Aggregate 20mm',unit:'₹/m³',default:1600},
+    {key:'concrete_rcc_m20',label:'RMC M20',unit:'₹/m³',default:5800},
+    {key:'concrete_rcc_m25',label:'RMC M25',unit:'₹/m³',default:6200},
+    {key:'concrete_rcc_m30',label:'RMC M30',unit:'₹/m³',default:6800},
+    {key:'formwork_timber',label:'Formwork (Timber)',unit:'₹/m²',default:480},
+    {key:'formwork_ms',label:'Formwork (MS Plate)',unit:'₹/m²',default:650},
+  ],
+  masonry: [
+    {key:'bricks_clay',label:'Clay Brick',unit:'₹/nos',default:9},
+    {key:'bricks_fly_ash',label:'Fly-Ash Brick',unit:'₹/nos',default:7},
+    {key:'aac_block',label:'AAC Block',unit:'₹/m³',default:4200},
+    {key:'tiles_floor_vitrified',label:'Floor Tiles (Vitrified)',unit:'₹/sqft',default:80},
+    {key:'tiles_floor_ceramic',label:'Floor Tiles (Ceramic)',unit:'₹/sqft',default:55},
+    {key:'paint_interior',label:'Interior Paint (2 coat)',unit:'₹/sqft',default:28},
+    {key:'paint_exterior',label:'Exterior Paint',unit:'₹/sqft',default:40},
+    {key:'plaster',label:'Cement Plaster 12mm',unit:'₹/sqft',default:35},
+    {key:'waterproofing',label:'Waterproofing (4-course)',unit:'₹/sqft',default:85},
+  ],
+  mep: [
+    {key:'door_flush',label:'Flush Door (35mm)',unit:'₹/unit',default:8500},
+    {key:'door_panel',label:'Panel Door (Teak)',unit:'₹/unit',default:12000},
+    {key:'window_upvc',label:'UPVC Window (1.2×1.2m)',unit:'₹/unit',default:5500},
+    {key:'window_aluminium',label:'Aluminium Window',unit:'₹/unit',default:4800},
+    {key:'plumbing',label:'Plumbing (CPVC)',unit:'₹/sqft',default:140},
+    {key:'electrical',label:'Electrical Wiring',unit:'₹/sqft',default:115},
+  ],
+  labour: [
+    {key:'mason',label:'Mason',unit:'₹/sqft BUA',default:52},
+    {key:'helper',label:'Helper',unit:'₹/sqft BUA',default:35},
+    {key:'plumber',label:'Plumber',unit:'₹/sqft BUA',default:22},
+    {key:'electrician',label:'Electrician',unit:'₹/sqft BUA',default:22},
+    {key:'carpenter',label:'Carpenter',unit:'₹/sqft BUA',default:18},
+    {key:'painter',label:'Painter',unit:'₹/sqft BUA',default:12},
+    {key:'tile_layer',label:'Tile Layer',unit:'₹/sqft BUA',default:25},
+  ]
+};
+const CURRENT_RATES = {};
+
+function buildSection(sectionId, defs, liveRates){
+  const el=document.getElementById(sectionId);
+  el.innerHTML='';
+  defs.forEach(d=>{
+    const val=(liveRates && liveRates[d.key]!==undefined)?liveRates[d.key]:d.default;
+    CURRENT_RATES[d.key]=val;
+    el.innerHTML+=`<div class="rate-item"><label>${d.label}</label><span class="unit">${d.unit}</span><input type="number" id="rate_${d.key}" value="${val}" step="1"/></div>`;
+  });
+}
+
+async function initRates(){
+  let live={};
+  try{
+    const r=await fetch('/api/rates');
+    const d=await r.json();
+    if(d.status==='success' && d.rates) live=d.rates;
+  }catch(e){}
+  buildSection('structural-rates',RATE_DEFS.structural,live);
+  buildSection('masonry-rates',RATE_DEFS.masonry,live);
+  buildSection('mep-rates',RATE_DEFS.mep,live);
+  buildSection('labour-rates',RATE_DEFS.labour,live);
+}
+initRates();
+
+async function applyRates(){
+  const payload={};
+  [...RATE_DEFS.structural,...RATE_DEFS.masonry,...RATE_DEFS.mep,...RATE_DEFS.labour].forEach(d=>{
+    const el=document.getElementById('rate_'+d.key);
+    if(el) payload[d.key]=parseFloat(el.value)||d.default;
+  });
+  try{
+    const r=await fetch('/api/rates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json();
+    if(d.status==='success'){
+      document.getElementById('success-msg').style.display='block';
+      setTimeout(()=>document.getElementById('success-msg').style.display='none',4000);
+    }
+  }catch(e){alert('Failed to update rates: '+e);}
+}
+
+async function resetRates(){
+  try{
+    const r=await fetch('/api/rates/reset',{method:'POST'});
+    const d=await r.json();
+    if(d.status==='success'){
+      buildSection('structural-rates',RATE_DEFS.structural,d.rates);
+      buildSection('masonry-rates',RATE_DEFS.masonry,d.rates);
+      buildSection('mep-rates',RATE_DEFS.mep,d.rates);
+      buildSection('labour-rates',RATE_DEFS.labour,d.rates);
+      return;
+    }
+  }catch(e){}
+  [...RATE_DEFS.structural,...RATE_DEFS.masonry,...RATE_DEFS.mep,...RATE_DEFS.labour].forEach(d=>{
+    const el=document.getElementById('rate_'+d.key);
+    if(el) el.value=d.default;
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DXF Viewer — BUILDX</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0d1b2a;color:#e0e8f0;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.topbar{background:#1a3a5c;padding:10px 18px;display:flex;align-items:center;gap:12px;border-bottom:2px solid #2980b9;flex-shrink:0}
+.topbar h1{font-size:1rem;font-weight:700;color:#fff}
+.file-tag{font-size:.78rem;color:#7fb3d3;background:#0d2136;padding:3px 10px;border-radius:12px}
+.main{display:flex;flex:1;overflow:hidden}
+.canvas-wrap{flex:1;overflow:hidden;position:relative;background:#111c2a}
+#dxf-canvas{position:absolute;top:0;left:0}
+#overlay-canvas{position:absolute;top:0;left:0;pointer-events:none}
+.toolbar{background:#162536;border-bottom:1px solid #2c4a6a;padding:6px 14px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.tool-btn{background:#1a3a5c;border:1px solid #2c4a6a;color:#a0c4de;padding:5px 14px;border-radius:5px;cursor:pointer;font-size:.78rem;font-weight:600;transition:all .15s}
+.tool-btn:hover{background:#2c4a6a;color:#fff}
+.tool-btn.active{background:#2980b9;border-color:#2980b9;color:#fff}
+.tool-sep{width:1px;height:22px;background:#2c4a6a;margin:0 4px}
+.zoom-info{font-size:.72rem;color:#3a6a8a;margin-left:auto}
+.coord-display{font-size:.72rem;color:#5a9aaa;font-family:monospace;margin-left:8px;min-width:180px}
+.esc-badge{font-size:.70rem;color:#e67e22;background:#2a1800;border:1px solid #e67e22;border-radius:4px;padding:2px 8px;display:none}
+.esc-badge.on{display:inline-block}
+.layer-panel{position:absolute;top:0;right:0;width:240px;height:100%;background:#1a2a3a;border-left:1px solid #2c4a6a;display:flex;flex-direction:column;z-index:100;transform:translateX(100%);transition:transform .22s ease;box-shadow:-4px 0 18px rgba(0,0,0,.35)}
+.layer-panel.open{transform:translateX(0)}
+.layer-panel-head{background:#162536;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2c4a6a;flex-shrink:0}
+.layer-panel-title{font-size:.78rem;font-weight:700;color:#e0e8f0;letter-spacing:.05em;text-transform:uppercase}
+.layer-close{background:none;border:none;color:#5a8aaa;cursor:pointer;font-size:1.1rem;padding:2px 4px;line-height:1}
+.layer-close:hover{color:#e0e8f0}
+.layer-actions{padding:8px 12px;display:flex;gap:6px;border-bottom:1px solid #1e3040;flex-shrink:0}
+.layer-act-btn{flex:1;padding:5px 0;border:1px solid #2c4a6a;border-radius:4px;background:#0d2136;color:#7fb3d3;font-size:.70rem;font-weight:600;cursor:pointer}
+.layer-act-btn:hover{background:#2c4a6a;color:#fff}
+.layer-search{padding:8px 12px;border-bottom:1px solid #1e3040;flex-shrink:0}
+.layer-search input{width:100%;background:#0d2136;border:1px solid #2c4a6a;color:#e0e8f0;padding:5px 9px;border-radius:4px;font-size:.76rem;outline:none}
+.layer-search input:focus{border-color:#2980b9}
+.layer-list{flex:1;overflow-y:auto;padding:6px 0}
+.layer-row{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;transition:background .1s}
+.layer-row:hover{background:#0d2136}
+.layer-toggle{width:16px;height:16px;border-radius:2px;border:1px solid #3a6a8a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.layer-toggle.on{background:#2980b9;border-color:#2980b9}
+.layer-toggle.on::after{content:'';display:block;width:8px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.layer-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.layer-name{font-size:.72rem;color:#a0c4de;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer-row.off .layer-name{color:#3a5a6a;text-decoration:line-through}
+.layer-count{font-size:.66rem;color:#3a6a8a;flex-shrink:0}
+.tool-btn.layer-active{background:#2980b9;border-color:#2980b9;color:#fff}
+
+/* Side panel */
+.side{width:290px;background:#1a2a3a;border-left:1px solid #2c4a6a;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.sec{padding:13px 15px;border-bottom:1px solid #1e3040}
+.sec-title{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4a8aaa;margin-bottom:9px}
+
+/* ── AUTO-DETECTED AREA CARD ── */
+.autodet-card{background:linear-gradient(135deg,#0a2540,#0d3060);border:2px solid #2980b9;border-radius:10px;padding:14px;margin-bottom:4px}
+.autodet-label{font-size:.68rem;color:#5a9aaa;letter-spacing:.05em;text-transform:uppercase;margin-bottom:3px}
+.autodet-sqft{font-size:2rem;font-weight:800;color:#4fc3f7;line-height:1.1}
+.autodet-m2{font-size:.8rem;color:#3a8aaa;margin-top:2px}
+.autodet-source{font-size:.67rem;background:#0d2850;color:#5a9aaa;border:1px solid #1e4070;padding:2px 8px;border-radius:10px;display:inline-block;margin-top:5px}
+.use-auto-btn{width:100%;margin-top:10px;padding:9px;border:none;border-radius:7px;background:linear-gradient(135deg,#2980b9,#1a5a8a);color:#fff;font-size:.84rem;font-weight:700;cursor:pointer;transition:background .15s}
+.use-auto-btn:hover{background:linear-gradient(135deg,#3498db,#2471a3)}
+.use-auto-btn.selected{background:linear-gradient(135deg,#27ae60,#1e8449);border:2px solid #2ecc71}
+
+/* ── MANUAL MEASURE SECTION ── */
+.mode-box{background:#0d1e30;border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.mode-label{font-size:.72rem;color:#4a8aaa;margin-bottom:3px}
+.mode-value{font-size:.84rem;font-weight:600;color:#e67e22}
+.mode-hint{font-size:.68rem;color:#3a6a8a;margin-top:4px;line-height:1.55}
+.scale-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.scale-badge{font-size:.70rem;background:#0d2136;border:1px solid #2c4a6a;border-radius:4px;padding:2px 8px;color:#5a9aaa;font-family:monospace}
+.scale-warn{background:#2a1800;border:1px solid #e67e22;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:.70rem;color:#e67e22;display:none}
+.scale-warn.on{display:block}
+.area-result{background:#0a2010;border:1px solid #27ae60;border-radius:8px;padding:10px;text-align:center;display:none;margin-bottom:6px}
+.area-result.on{display:block}
+.area-sqft{font-size:1.6rem;font-weight:700;color:#27ae60;line-height:1.1}
+.area-m2{font-size:.8rem;color:#5aaa7a;margin-top:2px}
+.area-perimeter{font-size:.72rem;color:#3a8a5a;margin-top:2px}
+.pts-list{display:flex;flex-direction:column;gap:4px;max-height:100px;overflow-y:auto;margin-bottom:4px}
+.pt-row{background:#0d2136;border-radius:4px;padding:4px 8px;display:flex;justify-content:space-between;font-size:.70rem;font-family:monospace;color:#7fb3d3}
+.pt-idx{color:#3a6a8a;min-width:18px}
+
+/* Buttons */
+.btn{width:100%;padding:8px;border:none;border-radius:6px;font-size:.80rem;font-weight:600;cursor:pointer;margin-bottom:5px;transition:all .15s}
+.btn-green{background:#27ae60;color:#fff}.btn-green:hover{background:#219a52}.btn-green:disabled{background:#1a3a2a;color:#3a6a4a;cursor:not-allowed}
+.btn-orange{background:#e67e22;color:#fff}.btn-orange:hover{background:#d35400}.btn-orange:disabled{background:#2a1800;color:#7a4a20;cursor:not-allowed}
+.btn-red{background:transparent;border:1px solid #e74c3c;color:#e74c3c;font-size:.75rem;padding:6px}.btn-red:hover{background:#e74c3c;color:#fff}
+
+/* Selection list */
+.sel-areas{display:flex;flex-direction:column;gap:4px}
+.sel-item{background:#0d2136;border-radius:5px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;font-size:.76rem}
+.sel-item .rm{background:none;border:none;color:#e74c3c;cursor:pointer;font-size:.88rem;padding:0 2px}
+.total-box{background:#1a3a0a;border:1px solid #27ae60;border-radius:6px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;margin-top:5px}
+.total-sqft{font-size:1.05rem;font-weight:700;color:#27ae60}
+.carpet-line{font-size:.72rem;color:#4a8aaa;display:flex;justify-content:space-between;margin-top:4px;margin-bottom:6px}
+.carpet-val{color:#e0e8f0;font-weight:600}
+
+/* Manual text input */
+.manual-inp{width:100%;background:#0d2136;border:1px solid #2c4a6a;color:#e0e8f0;padding:7px 10px;border-radius:5px;font-size:.84rem;margin-bottom:5px}
+.manual-inp:focus{outline:none;border-color:#2980b9}
+
+/* ── BIG GENERATE BUTTON ── */
+.generate-wrap{padding:14px 15px;background:#0d1e2e;border-top:2px solid #2980b9;flex-shrink:0;position:sticky;bottom:0}
+.generate-btn{width:100%;padding:13px;border:none;border-radius:10px;font-size:.95rem;font-weight:800;cursor:pointer;letter-spacing:.03em;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px}
+.generate-btn.ready{background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;box-shadow:0 4px 18px rgba(39,174,96,.35)}
+.generate-btn.ready:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(39,174,96,.45)}
+.generate-btn.disabled{background:#1a2a1a;color:#3a5a3a;cursor:not-allowed}
+.active-area-display{background:#0d2136;border-radius:7px;padding:8px 12px;margin-bottom:10px;display:none}
+.active-area-display.on{display:block}
+.active-area-row{display:flex;justify-content:space-between;align-items:center}
+.active-area-val{font-size:1.2rem;font-weight:700;color:#27ae60}
+.active-area-src{font-size:.67rem;color:#3a6a8a;margin-top:2px}
+
+.instr{font-size:.70rem;color:#3a6a8a;line-height:1.55;padding:5px 0}
+.divider{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.68rem;color:#3a6a8a;text-transform:uppercase;letter-spacing:.08em}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:#1e3040}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>BUILDX — DXF Viewer</h1>
+  <span class="file-tag">{{ filename }}</span>
+  <span style="margin-left:auto;font-size:.75rem;color:#3a6a8a" id="status-msg">Ready</span>
+</div>
+<div class="toolbar">
+  <button class="tool-btn active" id="btn-area" onclick="setMode('area')">AREA command</button>
+  <button class="tool-btn"        id="btn-dist" onclick="setMode('dist')">Distance</button>
+  <button class="tool-btn"        id="btn-pan"  onclick="setMode('pan')">Pan</button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn" onclick="zoomIn()">Zoom +</button>
+  <button class="tool-btn" onclick="zoomOut()">Zoom -</button>
+  <button class="tool-btn" onclick="zoomFit()">Fit</button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn" id="btn-layers" onclick="toggleLayers()">Layers</button>
+  <span class="esc-badge" id="esc-badge">ESC = cancel</span>
+  <span class="zoom-info" id="zoom-info">Zoom: 100%</span>
+  <span class="coord-display" id="coord-display">X: 0  Y: 0</span>
+</div>
+
+<div class="main">
+  <!-- Canvas -->
+  <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="dxf-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+      <!-- Layer panel — slides in from right over the canvas -->
+      <div class="layer-panel" id="layer-panel">
+        <div class="layer-panel-head">
+          <span class="layer-panel-title">Layers</span>
+          <button class="layer-close" onclick="closeLayers()" title="Close">&#x2715;</button>
+        </div>
+        <div class="layer-actions">
+          <button class="layer-act-btn" onclick="setAllLayers(true)">Show all</button>
+          <button class="layer-act-btn" onclick="setAllLayers(false)">Hide all</button>
+          <button class="layer-act-btn" onclick="isolateWalls()">Walls only</button>
+        </div>
+        <div class="layer-search">
+          <input type="text" id="layer-search-inp" placeholder="Search layers..." oninput="filterLayers(this.value)">
+        </div>
+        <div class="layer-list" id="layer-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side">
+
+    <!-- ① AUTO-DETECTED AREA -->
+    <div class="sec" id="autodet-sec" style="display:none">
+      <div class="sec-title">Auto-detected area</div>
+      <div class="autodet-card">
+        <div class="autodet-label">Detected from DXF annotations</div>
+        <div class="autodet-sqft" id="autodet-sqft">—</div>
+        <div class="autodet-m2"   id="autodet-m2">—</div>
+        <div class="autodet-source" id="autodet-src">text annotation</div>
+        <button class="use-auto-btn" id="use-auto-btn" onclick="useAutoDetected()">
+          ✓ Use this area &amp; generate estimate
+        </button>
+      </div>
+    </div>
+
+    <!-- ② MANUAL DRAW -->
+    <div class="sec">
+      <div class="sec-title">Manual measurement</div>
+      <div class="mode-box">
+        <div class="mode-label">Active command</div>
+        <div class="mode-value" id="mode-display">AREA</div>
+        <div class="mode-hint" id="mode-hint">
+          <b>Click</b> points to trace boundary<br>
+          <b>Double-click / Enter</b> to close &amp; calculate<br>
+          <b>Right-click / Backspace</b> to undo last point<br>
+          <b>ESC</b> to cancel and reset
+        </div>
+      </div>
+      <div class="scale-row">
+        <span style="font-size:.70rem;color:#4a8aaa">Scale:</span>
+        <span class="scale-badge" id="scale-display">auto</span>
+        <select id="scale-override" style="background:#0d2136;border:1px solid #2c4a6a;color:#a0c4de;font-size:.70rem;border-radius:4px;padding:2px 6px;cursor:pointer" onchange="overrideScale(this.value)">
+          <option value="">auto</option>
+          <option value="0.001">mm</option>
+          <option value="0.01">cm</option>
+          <option value="0.0254">inch</option>
+          <option value="0.3048">ft</option>
+          <option value="1.0">m</option>
+        </select>
+      </div>
+      <div class="scale-warn" id="scale-warn"></div>
+
+      <!-- Live area result from drawing -->
+      <div style="height:8px"></div>
+      <div class="area-result" id="area-result">
+        <div class="area-sqft" id="res-sqft">0</div>
+        <div class="area-m2"   id="res-m2">0 m²</div>
+        <div class="area-perimeter" id="res-perim"></div>
+      </div>
+      <div class="pts-list" id="pts-list"></div>
+      <div class="instr" id="live-instr">Click on the drawing to start placing points</div>
+      <button class="btn btn-orange" id="btn-add" onclick="addCurrent()" disabled>
+        + Add to selection
+      </button>
+      <button class="btn btn-red" onclick="clearAll()">Clear points</button>
+    </div>
+
+    <!-- ③ SELECTION LIST -->
+    <div class="sec" id="sel-sec" style="display:none">
+      <div class="sec-title">Measured areas</div>
+      <div class="sel-areas" id="sel-areas"></div>
+      <div id="total-wrap" style="display:none">
+        <div class="total-box">
+          <span style="font-size:.76rem;color:#7fb3d3">Total BUA</span>
+          <span class="total-sqft" id="total-sqft">0 sqft</span>
+        </div>
+        <div class="carpet-line">
+          <span>Carpet (70%)</span>
+          <span class="carpet-val" id="total-carpet">0 sqft</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ MANUAL TEXT OVERRIDE -->
+    <div class="sec">
+      <div class="divider">or type manually</div>
+      <input class="manual-inp" type="number" id="manual-inp"
+             placeholder="Enter area in sqft..." oninput="onManual(this.value)">
+      <div class="carpet-line">
+        <span>Carpet (70%)</span>
+        <span class="carpet-val" id="manual-carpet">—</span>
+      </div>
+    </div>
+
+    <!-- ⑤ ACTIVE AREA + GENERATE BUTTON (sticky bottom) -->
+    <div class="generate-wrap">
+      <div class="active-area-display" id="active-area-display">
+        <div class="active-area-row">
+          <span style="font-size:.70rem;color:#4a8aaa">Using area:</span>
+          <span class="active-area-val" id="active-area-val">—</span>
+        </div>
+        <div class="active-area-src" id="active-area-src">—</div>
+      </div>
+      <button class="generate-btn disabled" id="generate-btn" onclick="proceed()">
+        🏗️ Generate Estimate
+      </button>
+    </div>
+
+  </div><!-- /side -->
+</div><!-- /main -->
+
+<!-- Hidden form -->
+<form id="est-form" method="POST" action="/predict-from-viewer" style="display:none">
+  <input type="hidden" name="dxf_path"         value="{{ dxf_path }}">
+  <input type="hidden" name="project_name"     value="{{ project_name }}">
+  <input type="hidden" name="region"           value="{{ region }}">
+  <input type="hidden" name="spec"             value="{{ spec }}">
+  <input type="hidden" name="floor_count"      value="{{ floor_count }}">
+  <input type="hidden" name="confirmed_bua"    id="f-bua"    value="">
+  <input type="hidden" name="confirmed_carpet" id="f-carpet" value="">
+</form>
+
+<script>
+// ── Server data ───────────────────────────────────────────────────────────────
+const LINES      = {{ lines_json  | safe }};
+const POLYS      = {{ polys_json  | safe }};
+const ARCS       = {{ arcs_json   | safe }};
+let   SCALE_M    = {{ scale_m }};
+const BBOX       = {{ bbox_json   | safe }};
+const PARSER_BUA = {{ parser_area_sqft }};
+const AREA_SOURCE= "{{ area_source }}";
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let W=0,H=0,zoom=1,panX=0,panY=0;
+let mode='area';
+let points=[];
+let selAreas=[];
+let isPanning=false,panStart=null;
+let mouseSX=0,mouseSY=0;
+let finalized=false;
+let lastClickMs=0;
+const DBLCLICK_GAP=350;
+const SNAP_PX=16;
+
+// Which source is currently active for the generate button
+// 'auto' | 'measured' | 'manual' | null
+let activeSource=null;
+let activeBUA=0;
+
+// ── Canvas refs ───────────────────────────────────────────────────────────────
+const wrap   =document.getElementById('canvas-wrap');
+const dxfC   =document.getElementById('dxf-canvas');
+const ovrC   =document.getElementById('overlay-canvas');
+const dxfCtx =dxfC.getContext('2d');
+const ovrCtx =ovrC.getContext('2d');
+
+function resize(){
+  W=wrap.clientWidth; H=wrap.clientHeight;
+  dxfC.width=ovrC.width=W; dxfC.height=ovrC.height=H;
+  drawDXF(); drawOvr();
+}
+
+// ── Transforms ────────────────────────────────────────────────────────────────
+function d2s(dx,dy){return[(dx-BBOX.cx)*zoom+panX+W/2,-(dy-BBOX.cy)*zoom+panY+H/2];}
+function s2d(sx,sy){return[(sx-panX-W/2)/zoom+BBOX.cx,-((sy-panY-H/2)/zoom)+BBOX.cy];}
+
+// ── Zoom ──────────────────────────────────────────────────────────────────────
+function zoomFit(){zoom=Math.min(W/BBOX.w,H/BBOX.h)*0.88;panX=0;panY=0;drawDXF();drawOvr();updZoom();}
+function zoomIn(){zoom*=1.3;drawDXF();drawOvr();updZoom();}
+function zoomOut(){zoom/=1.3;drawDXF();drawOvr();updZoom();}
+function updZoom(){const b=Math.min(W/BBOX.w,H/BBOX.h)*0.88||1;document.getElementById('zoom-info').textContent='Zoom: '+Math.round(zoom/b*100)+'%';}
+
+// ── Layer colour ──────────────────────────────────────────────────────────────
+function lcolor(l){
+  l=(l||'').toLowerCase();
+  if(l.includes('wall'))return'#4a9fd5';
+  if(l.includes('door'))return'#e67e22';
+  if(l.includes('win'))return'#2ecc71';
+  if(l.includes('col'))return'#95a5a6';
+  if(l.includes('stair'))return'#7f8c8d';
+  return'#6a8aaa';
+}
+
+// ── Draw DXF ──────────────────────────────────────────────────────────────────
+function drawDXF(){
+  dxfCtx.clearRect(0,0,W,H);
+  for(const[sx,sy,ex,ey,layer]of LINES){
+    if(layerVis[layer]===false) continue;
+    const[x1,y1]=d2s(sx,sy),[x2,y2]=d2s(ex,ey);
+    if(Math.hypot(x2-x1,y2-y1)<0.3)continue;
+    dxfCtx.beginPath();dxfCtx.moveTo(x1,y1);dxfCtx.lineTo(x2,y2);
+    dxfCtx.strokeStyle=lcolor(layer);
+    dxfCtx.lineWidth=layer.toLowerCase().includes('wall')?Math.max(1,2/zoom):Math.max(0.4,1/zoom);
+    dxfCtx.stroke();
+  }
+  for(const[verts,layer,closed]of POLYS){
+    if(layerVis[layer]===false) continue;
+    if(verts.length<2)continue;
+    dxfCtx.beginPath();
+    const[x0,y0]=d2s(verts[0][0],verts[0][1]);dxfCtx.moveTo(x0,y0);
+    for(let i=1;i<verts.length;i++){const[xn,yn]=d2s(verts[i][0],verts[i][1]);dxfCtx.lineTo(xn,yn);}
+    if(closed)dxfCtx.closePath();
+    dxfCtx.strokeStyle=lcolor(layer);dxfCtx.lineWidth=Math.max(0.4,1/zoom);dxfCtx.stroke();
+  }
+  for(const[cx,cy,r,a1,a2,layer]of ARCS){
+    if(layerVis[layer]===false) continue;
+    const[scx,scy]=d2s(cx,cy);const sr=r*zoom;
+    if(sr<0.5)continue;
+    dxfCtx.beginPath();dxfCtx.arc(scx,scy,sr,-a2*Math.PI/180,-a1*Math.PI/180,false);
+    dxfCtx.strokeStyle=lcolor(layer);dxfCtx.lineWidth=Math.max(0.4,1/zoom);dxfCtx.stroke();
+  }
+}
+
+// ── Shoelace area ─────────────────────────────────────────────────────────────
+function calcArea(pts){
+  const n=pts.length;if(n<3)return{sqft:0,m2:0,perim:0};
+  let area=0;
+  for(let i=0;i<n;i++){const j=(i+1)%n;area+=pts[i][0]*pts[j][1]-pts[j][0]*pts[i][1];}
+  const m2=Math.abs(area)/2*SCALE_M*SCALE_M;
+  let perim=0;
+  for(let i=0;i<n;i++){const j=(i+1)%n;perim+=Math.hypot(pts[j][0]-pts[i][0],pts[j][1]-pts[i][1])*SCALE_M;}
+  return{sqft:Math.round(m2*10.7639*10)/10,m2:Math.round(m2*100)/100,perim:Math.round(perim*10)/10};
+}
+
+// ── Snap check ────────────────────────────────────────────────────────────────
+function nearFirst(sx,sy){
+  if(points.length<3)return false;
+  const[fx,fy]=d2s(points[0][0],points[0][1]);
+  return Math.hypot(sx-fx,sy-fy)<=SNAP_PX;
+}
+
+// ── Draw overlay ──────────────────────────────────────────────────────────────
+function drawOvr(){
+  ovrCtx.clearRect(0,0,W,H);
+  for(const s of selAreas){
+    const sp=s.pts.map(p=>d2s(p[0],p[1]));
+    ovrCtx.beginPath();ovrCtx.moveTo(sp[0][0],sp[0][1]);
+    for(let i=1;i<sp.length;i++)ovrCtx.lineTo(sp[i][0],sp[i][1]);
+    ovrCtx.closePath();
+    ovrCtx.fillStyle='rgba(39,174,96,0.18)';ovrCtx.fill();
+    ovrCtx.strokeStyle='#27ae60';ovrCtx.lineWidth=1.5;ovrCtx.stroke();
+  }
+  if(!points.length)return;
+  const sp=points.map(p=>d2s(p[0],p[1]));
+  const snap=!finalized&&nearFirst(mouseSX,mouseSY);
+  const endX=snap?sp[0][0]:mouseSX;
+  const endY=snap?sp[0][1]:mouseSY;
+  if(points.length>=3){
+    ovrCtx.beginPath();ovrCtx.moveTo(sp[0][0],sp[0][1]);
+    for(let i=1;i<sp.length;i++)ovrCtx.lineTo(sp[i][0],sp[i][1]);
+    if(!finalized){ovrCtx.lineTo(endX,endY);}
+    ovrCtx.closePath();
+    ovrCtx.fillStyle=finalized?'rgba(39,174,96,0.25)':'rgba(39,174,96,0.12)';ovrCtx.fill();
+  }
+  ovrCtx.beginPath();ovrCtx.setLineDash(finalized?[]:[6,3]);
+  ovrCtx.moveTo(sp[0][0],sp[0][1]);
+  for(let i=1;i<sp.length;i++)ovrCtx.lineTo(sp[i][0],sp[i][1]);
+  if(!finalized){ovrCtx.lineTo(endX,endY);}else{ovrCtx.closePath();}
+  ovrCtx.strokeStyle=finalized?'#2ecc71':'#27ae60';
+  ovrCtx.lineWidth=1.5;ovrCtx.stroke();ovrCtx.setLineDash([]);
+  sp.forEach(([x,y],i)=>{
+    ovrCtx.beginPath();ovrCtx.arc(x,y,i===0?7:4,0,Math.PI*2);
+    ovrCtx.fillStyle=i===0?(snap?'#2ecc71':'#e67e22'):'#27ae60';
+    ovrCtx.fill();ovrCtx.strokeStyle='#fff';ovrCtx.lineWidth=1.5;ovrCtx.stroke();
+    ovrCtx.fillStyle='#7fb3d3';ovrCtx.font='10px monospace';
+    ovrCtx.fillText(''+(i+1),x+9,y-6);
+  });
+  if(snap){
+    const[fx,fy]=d2s(points[0][0],points[0][1]);
+    ovrCtx.beginPath();ovrCtx.arc(fx,fy,SNAP_PX,0,Math.PI*2);
+    ovrCtx.strokeStyle='#2ecc71';ovrCtx.lineWidth=1.5;ovrCtx.stroke();
+  }
+  if(points.length>=3){
+    const{sqft}=calcArea(points);
+    const cx=sp.reduce((s,p)=>s+p[0],0)/sp.length;
+    const cy=sp.reduce((s,p)=>s+p[1],0)/sp.length;
+    const lbl=Math.round(sqft).toLocaleString()+' sqft';
+    ovrCtx.font='bold 12px Segoe UI';
+    const tw=ovrCtx.measureText(lbl).width;
+    ovrCtx.fillStyle='rgba(10,30,20,0.88)';
+    ovrCtx.fillRect(cx-tw/2-6,cy-14,tw+12,22);
+    ovrCtx.fillStyle='#27ae60';ovrCtx.textAlign='center';
+    ovrCtx.fillText(lbl,cx,cy+3);ovrCtx.textAlign='left';
+  }
+}
+
+// ── Show area in measurement panel ────────────────────────────────────────────
+function showMeasPanel(pts,isFinal){
+  if(pts.length<3)return;
+  const{sqft,m2,perim}=calcArea(pts);
+  document.getElementById('res-sqft').textContent=Math.round(sqft).toLocaleString()+' sqft';
+  document.getElementById('res-m2').textContent=m2.toFixed(2)+' m²';
+  if(isFinal)document.getElementById('res-perim').textContent='Perimeter: '+perim.toFixed(1)+' m';
+  document.getElementById('area-result').classList.add('on');
+}
+
+// ── Update active BUA and generate button ─────────────────────────────────────
+function updGenerate(){
+  const manualVal=parseFloat(document.getElementById('manual-inp').value)||0;
+  const measTotal=selAreas.reduce((s,a)=>s+a.sqft,0);
+
+  // Priority: manual > measured > auto
+  let bua=0, src='', srcLabel='';
+  if(manualVal>0){
+    bua=manualVal; src='manual'; srcLabel='Manual entry';
+  } else if(measTotal>0){
+    bua=measTotal; src='measured';
+    srcLabel=selAreas.length===1?'1 measured area':selAreas.length+' measured areas';
+  } else if(PARSER_BUA>0&&activeSource==='auto'){
+    bua=PARSER_BUA; src='auto'; srcLabel='Auto-detected from DXF';
+  }
+
+  activeBUA=bua;
+  activeSource=src||activeSource;
+
+  const dispEl=document.getElementById('active-area-display');
+  const btnEl =document.getElementById('generate-btn');
+  const valEl =document.getElementById('active-area-val');
+  const srcEl =document.getElementById('active-area-src');
+
+  if(bua>0){
+    dispEl.classList.add('on');
+    valEl.textContent=Math.round(bua).toLocaleString()+' sqft';
+    srcEl.textContent=srcLabel+' • carpet: '+Math.round(bua*.7).toLocaleString()+' sqft';
+    btnEl.className='generate-btn ready';
+  } else {
+    dispEl.classList.remove('on');
+    btnEl.className='generate-btn disabled';
+  }
+}
+
+// ── Use auto-detected ─────────────────────────────────────────────────────────
+function useAutoDetected(){
+  activeSource='auto';
+  activeBUA=PARSER_BUA;
+  // Highlight the button
+  document.getElementById('use-auto-btn').classList.add('selected');
+  document.getElementById('use-auto-btn').textContent='✓ Selected — auto-detected area';
+  updGenerate();
+  document.getElementById('status-msg').textContent=
+    'Using auto-detected area: '+Math.round(PARSER_BUA).toLocaleString()+' sqft';
+}
+
+// ── Mouse ─────────────────────────────────────────────────────────────────────
+wrap.addEventListener('mousemove',e=>{
+  const rc=wrap.getBoundingClientRect();
+  mouseSX=e.clientX-rc.left;mouseSY=e.clientY-rc.top;
+  const[dx,dy]=s2d(mouseSX,mouseSY);
+  document.getElementById('coord-display').textContent='X: '+Math.round(dx)+'  Y: '+Math.round(dy);
+  if(isPanning&&panStart){panX+=mouseSX-panStart.x;panY+=mouseSY-panStart.y;panStart={x:mouseSX,y:mouseSY};drawDXF();}
+  if(mode==='area'&&!finalized){
+    drawOvr();
+    if(points.length>=2)showMeasPanel([...points,[dx,dy]],false);
+  }
+});
+wrap.addEventListener('mousedown',e=>{
+  if(e.button===1||mode==='pan'){
+    isPanning=true;const rc=wrap.getBoundingClientRect();
+    panStart={x:e.clientX-rc.left,y:e.clientY-rc.top};
+  }
+  if(e.button===2){
+    if(finalized){resetPts();}
+    else if(points.length>0){points.pop();updPtsList();drawOvr();}
+  }
+});
+wrap.addEventListener('mouseup',()=>{isPanning=false;panStart=null;});
+wrap.addEventListener('click',e=>{
+  if(mode!=='area'&&mode!=='dist')return;
+  if(finalized)return;
+  const now=Date.now();
+  if(now-lastClickMs<DBLCLICK_GAP)return;
+  lastClickMs=now;
+  const rc=wrap.getBoundingClientRect();
+  const sx=e.clientX-rc.left,sy=e.clientY-rc.top;
+  const[dx,dy]=s2d(sx,sy);
+  if(points.length>=3&&nearFirst(sx,sy)){finalizeArea();return;}
+  points.push([dx,dy]);
+  updPtsList();drawOvr();
+  document.getElementById('status-msg').textContent=
+    points.length+' pt'+(points.length>1?'s':'')+' — dblclick or Enter to close';
+});
+wrap.addEventListener('dblclick',e=>{
+  if(mode!=='area'||finalized)return;
+  if(points.length<3){document.getElementById('status-msg').textContent='Need ≥3 points';return;}
+  lastClickMs=0;finalizeArea();
+});
+wrap.addEventListener('contextmenu',e=>e.preventDefault());
+wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const rc=wrap.getBoundingClientRect();
+  const mx=e.clientX-rc.left,my=e.clientY-rc.top;
+  const f=e.deltaY<0?1.15:1/1.15;
+  panX=mx+(panX-mx)*f;panY=my+(panY-my)*f;zoom*=f;
+  drawDXF();drawOvr();updZoom();
+},{passive:false});
+
+// ── Keyboard ──────────────────────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(layerPanelOpen){closeLayers();return;}
+    resetPts();document.getElementById('status-msg').textContent='ESC — cancelled';return;
+  }
+  if((e.key==='Enter'||e.key===' ')&&mode==='area'&&!finalized){
+    e.preventDefault();
+    if(points.length<3){document.getElementById('status-msg').textContent='Need ≥3 points';return;}
+    finalizeArea();return;
+  }
+  if((e.key==='Backspace'||e.key==='Delete')&&mode==='area'){
+    e.preventDefault();
+    if(finalized){resetPts();return;}
+    if(points.length>0){points.pop();updPtsList();drawOvr();}
+    return;
+  }
+  if(e.key==='a'||e.key==='A')setMode('area');
+  if(e.key==='p'||e.key==='P')setMode('pan');
+  if(e.key==='f'||e.key==='F')zoomFit();
+  if(e.key==='+'||e.key==='=')zoomIn();
+  if(e.key==='-')zoomOut();
+});
+
+// ── Finalize ──────────────────────────────────────────────────────────────────
+function finalizeArea(){
+  finalized=true;
+  showMeasPanel(points,true);
+  document.getElementById('btn-add').disabled=false;
+  document.getElementById('live-instr').textContent='Measured! Click "+ Add to selection" or ESC to remeasure.';
+  const{sqft}=calcArea(points);
+  document.getElementById('status-msg').textContent='✓ '+Math.round(sqft).toLocaleString()+' sqft — ESC to reset';
+  document.getElementById('esc-badge').classList.add('on');
+  drawOvr();
+}
+
+// ── Reset points ──────────────────────────────────────────────────────────────
+function resetPts(){
+  points=[];finalized=false;lastClickMs=0;
+  document.getElementById('btn-add').disabled=true;
+  document.getElementById('area-result').classList.remove('on');
+  document.getElementById('pts-list').innerHTML='';
+  document.getElementById('live-instr').textContent='Click on the drawing to start placing points';
+  document.getElementById('esc-badge').classList.remove('on');
+  drawOvr();
+}
+
+// ── Points list ───────────────────────────────────────────────────────────────
+function updPtsList(){
+  const list=document.getElementById('pts-list');
+  list.innerHTML='';
+  points.forEach(([x,y],i)=>{
+    list.innerHTML+=`<div class="pt-row"><span class="pt-idx">${i+1}</span><span>${Math.round(x)}, ${Math.round(y)}</span></div>`;
+  });
+  if(points.length>=3){
+    showMeasPanel(points,false);
+    document.getElementById('live-instr').textContent='Double-click or Enter to close polygon';
+  }
+}
+
+// ── Add to selection ──────────────────────────────────────────────────────────
+function addCurrent(){
+  const{sqft,m2}=calcArea(points);
+  selAreas.push({sqft,m2,pts:[...points]});
+  resetPts();
+  refreshSel();
+  // De-select auto if user manually measured
+  document.getElementById('use-auto-btn').classList.remove('selected');
+  document.getElementById('use-auto-btn').textContent='✓ Use this area & generate estimate';
+  if(activeSource==='auto')activeSource=null;
+  updGenerate();
+}
+function clearAll(){resetPts();document.getElementById('status-msg').textContent='Ready';}
+
+// ── Selection list ────────────────────────────────────────────────────────────
+function refreshSel(){
+  const list=document.getElementById('sel-areas');
+  const tw=document.getElementById('total-wrap');
+  const sec=document.getElementById('sel-sec');
+  list.innerHTML='';
+  if(!selAreas.length){sec.style.display='none';tw.style.display='none';updGenerate();return;}
+  sec.style.display='block';tw.style.display='block';
+  let total=0;
+  selAreas.forEach(({sqft,m2},i)=>{
+    total+=sqft;
+    list.innerHTML+=`<div class="sel-item"><span>${Math.round(sqft).toLocaleString()} sqft <span style="color:#3a6a8a;font-size:.66rem">(${m2.toFixed(1)}m²)</span></span><button class="rm" onclick="removeSel(${i})">✕</button></div>`;
+  });
+  document.getElementById('total-sqft').textContent=Math.round(total).toLocaleString()+' sqft';
+  document.getElementById('total-carpet').textContent=Math.round(total*.7).toLocaleString()+' sqft';
+  updGenerate();drawOvr();
+}
+function removeSel(i){selAreas.splice(i,1);refreshSel();}
+
+// ── Manual text input ─────────────────────────────────────────────────────────
+function onManual(v){
+  const n=parseFloat(v);
+  document.getElementById('manual-carpet').textContent=n>0?Math.round(n*.7).toLocaleString()+' sqft':'—';
+  if(n>0){
+    // de-select auto when user types manually
+    document.getElementById('use-auto-btn').classList.remove('selected');
+    document.getElementById('use-auto-btn').textContent='✓ Use this area & generate estimate';
+    if(activeSource==='auto')activeSource=null;
+  }
+  updGenerate();
+}
+
+// ── Mode switch ───────────────────────────────────────────────────────────────
+function setMode(m){
+  mode=m;resetPts();
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn-'+m).classList.add('active');
+  wrap.style.cursor=m==='pan'?'grab':'crosshair';
+  const hints={
+    area:'<b>Click</b> points to trace boundary<br><b>Double-click / Enter</b> to close &amp; calculate<br><b>Right-click / Backspace</b> to undo last point<br><b>ESC</b> to cancel and reset',
+    dist:'<b>Click</b> two points to measure distance<br><b>Right-click / ESC</b> to clear',
+    pan:'<b>Click and drag</b> to pan<br>Scroll to zoom<br><b>ESC / A</b> to return to AREA',
+  };
+  document.getElementById('mode-display').textContent=m.toUpperCase();
+  document.getElementById('mode-hint').innerHTML=hints[m];
+}
+
+// ── Scale override ────────────────────────────────────────────────────────────
+function overrideScale(v){
+  if(v){
+    SCALE_M=parseFloat(v);
+    const N={'0.001':'mm','0.01':'cm','0.0254':'inch','0.3048':'ft','1.0':'m'};
+    document.getElementById('scale-display').textContent=N[v]||v;
+  }
+  if(points.length>=3){showMeasPanel(points,finalized);drawOvr();}
+  if(selAreas.length>0)refreshSel();
+}
+
+// ── Proceed / Generate ────────────────────────────────────────────────────────
+function proceed(){
+  const manualVal=parseFloat(document.getElementById('manual-inp').value)||0;
+  const measTotal=selAreas.reduce((s,a)=>s+a.sqft,0);
+  let bua=0;
+  if(manualVal>0)       bua=manualVal;
+  else if(measTotal>0)  bua=measTotal;
+  else if(activeBUA>0)  bua=activeBUA;  // auto-detected
+  // If finalized but not added to selection yet, use current drawn area
+  if(bua<1&&finalized&&points.length>=3){const{sqft}=calcArea(points);bua=sqft;}
+  if(bua<1){alert('Please select, measure, or enter an area first');return;}
+  document.getElementById('f-bua').value=Math.round(bua*10)/10;
+  document.getElementById('f-carpet').value=Math.round(bua*.7);
+  document.getElementById('est-form').submit();
+}
+// ── Layer management ──────────────────────────────────────────────────────────
+// Collect all unique layer names from geometry
+const ALL_LAYER_NAMES = [...new Set([
+  ...LINES.map(l=>l[4]),
+  ...POLYS.map(p=>p[1]),
+  ...ARCS.map(a=>a[5])
+].filter(Boolean))].sort();
+
+// Layer visibility state: name → true(visible)/false(hidden)
+const layerVis = {};
+ALL_LAYER_NAMES.forEach(n => layerVis[n] = true);
+
+// Count entities per layer
+const layerCounts = {};
+ALL_LAYER_NAMES.forEach(n => layerCounts[n] = 0);
+LINES.forEach(l=>{ if(l[4]) layerCounts[l[4]] = (layerCounts[l[4]]||0)+1; });
+POLYS.forEach(p=>{ if(p[1]) layerCounts[p[1]] = (layerCounts[p[1]]||0)+1; });
+ARCS.forEach(a=>{  if(a[5]) layerCounts[a[5]] = (layerCounts[a[5]]||0)+1; });
+
+// Colours assigned to layers for swatches
+function swatchColor(layer){
+  const l=(layer||'').toLowerCase();
+  if(l.includes('wall'))  return '#4a9fd5';
+  if(l.includes('door'))  return '#e67e22';
+  if(l.includes('win'))   return '#2ecc71';
+  if(l.includes('col'))   return '#95a5a6';
+  if(l.includes('stair')) return '#f39c12';
+  if(l.includes('dim'))   return '#8e44ad';
+  if(l.includes('text')||l.includes('anno')) return '#e74c3c';
+  if(l.includes('furn')||l.includes('fitout')) return '#16a085';
+  return '#6a8aaa';
+}
+
+let layerPanelOpen = false;
+let layerSearchQuery = '';
+
+function toggleLayers(){
+  layerPanelOpen = !layerPanelOpen;
+  document.getElementById('layer-panel').classList.toggle('open', layerPanelOpen);
+  document.getElementById('btn-layers').classList.toggle('layer-active', layerPanelOpen);
+  if(layerPanelOpen) buildLayerList();
+}
+function closeLayers(){
+  layerPanelOpen = false;
+  document.getElementById('layer-panel').classList.remove('open');
+  document.getElementById('btn-layers').classList.remove('layer-active');
+}
+
+function buildLayerList(){
+  const query = layerSearchQuery.toLowerCase();
+  const list = document.getElementById('layer-list');
+  const filtered = ALL_LAYER_NAMES.filter(n => !query || n.toLowerCase().includes(query));
+  if(!filtered.length){
+    list.innerHTML = `<div style="padding:14px;font-size:.72rem;color:#3a6a8a;text-align:center">No layers match</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(name => {
+    const vis = layerVis[name] !== false;
+    const cnt = layerCounts[name] || 0;
+    const color = swatchColor(name);
+    return `<div class="layer-row${vis?'':' off'}" onclick="toggleLayer('${name.replace(/'/g,"\\'")}')">
+      <div class="layer-toggle${vis?' on':''}"></div>
+      <div class="layer-swatch" style="background:${color}"></div>
+      <span class="layer-name" title="${name}">${name||'(default)'}</span>
+      <span class="layer-count">${cnt}</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleLayer(name){
+  layerVis[name] = !layerVis[name];
+  buildLayerList();
+  drawDXF(); drawOvr();
+}
+
+function setAllLayers(visible){
+  ALL_LAYER_NAMES.forEach(n => layerVis[n] = visible);
+  buildLayerList(); drawDXF(); drawOvr();
+}
+
+function isolateWalls(){
+  ALL_LAYER_NAMES.forEach(n => {
+    const l = n.toLowerCase();
+    layerVis[n] = l.includes('wall') || l.includes('column') || l.includes('col');
+  });
+  // if nothing is wall-like, show everything
+  if(ALL_LAYER_NAMES.every(n=>!layerVis[n])) ALL_LAYER_NAMES.forEach(n=>layerVis[n]=true);
+  buildLayerList(); drawDXF(); drawOvr();
+}
+
+function filterLayers(q){
+  layerSearchQuery = q;
+  buildLayerList();
+}
+
+// ── Scale sanity check ────────────────────────────────────────────────────────
+(function(){
+  if(!POLYS.length)return;
+  const areas=POLYS.map(([v])=>{
+    const n=v.length;if(n<3)return 0;
+    let a=0;for(let i=0;i<n;i++){const j=(i+1)%n;a+=v[i][0]*v[j][1]-v[j][0]*v[i][1];}
+    return Math.abs(a)/2*SCALE_M*SCALE_M;
+  }).filter(a=>a>0).sort((a,b)=>a-b);
+  if(!areas.length)return;
+  const med=areas[Math.floor(areas.length/2)];
+  if(med<0.5||med>5000){
+    const w=document.getElementById('scale-warn');
+    w.textContent='⚠ Scale may be wrong (median area = '+med.toFixed(1)+' m²). Use the selector to correct.';
+    w.classList.add('on');
+  }
+})();
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('resize',resize);
+resize(); zoomFit();
+
+// Scale display
+const SN={'0.001':'mm','0.01':'cm','0.0254':'inch','0.3048':'ft','1.0':'m'};
+document.getElementById('scale-display').textContent=SN[SCALE_M]||(SCALE_M+' m/unit');
+
+// Show auto-detected card
+if(PARSER_BUA>0){
+  const sec=document.getElementById('autodet-sec');
+  sec.style.display='block';
+  document.getElementById('autodet-sqft').textContent=Math.round(PARSER_BUA).toLocaleString()+' sqft';
+  const m2=Math.round(PARSER_BUA/10.7639*10)/10;
+  document.getElementById('autodet-m2').textContent=m2+' m²';
+  // friendly source label
+  const srcMap={
+    'text:area-annotation':'text annotation in drawing',
+    'text:imperial-rooms':'room dimensions in drawing',
+    'geometry':'polygon geometry',
+  };
+  document.getElementById('autodet-src').textContent=
+    srcMap[AREA_SOURCE]||AREA_SOURCE||'DXF analysis';
+  document.getElementById('status-msg').textContent=
+    'Auto-detected: '+Math.round(PARSER_BUA).toLocaleString()+' sqft — click to use or measure manually';
+}
+
+updGenerate();
+</script>
+</body>
+</html>

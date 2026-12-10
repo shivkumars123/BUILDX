@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ML Metrics — BUILDX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--primary:#1a3a5c;--secondary:#2980b9;--accent:#e67e22;--green:#27ae60;
+  --red:#e74c3c;--purple:#8e44ad;--cyan:#1abc9c;
+  --bg:#f0f4f8;--card:#fff;--text:#2c3e50;--muted:#7f8c8d;--border:#dce3ed;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(135deg,var(--primary) 0%,#1e5799 100%);color:#fff;
+  padding:20px 40px;display:flex;align-items:center;gap:16px;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);}
+header .logo{font-size:2.2rem;}
+header h1{font-size:1.7rem;font-weight:800;letter-spacing:-.5px;}
+header p{font-size:.85rem;opacity:.8;margin-top:2px;}
+nav{background:var(--primary);padding:0 32px;display:flex;flex-wrap:wrap;gap:0;
+  border-bottom:3px solid var(--accent);}
+nav a{color:#cde;padding:11px 16px;text-decoration:none;font-size:.85rem;
+  font-weight:500;transition:all .2s;display:flex;align-items:center;gap:5px;}
+nav a:hover,nav a.active{background:rgba(255,255,255,.15);color:#fff;}
+.container{max-width:1200px;margin:32px auto;padding:0 20px 60px;}
+
+/* cards */
+.card{background:var(--card);border-radius:14px;
+  box-shadow:0 2px 16px rgba(0,0,0,.07);overflow:hidden;margin-bottom:22px;}
+.card-header{background:linear-gradient(90deg,var(--primary),var(--secondary));
+  color:#fff;padding:14px 22px;display:flex;align-items:center;gap:10px;}
+.card-header h3{font-size:1rem;font-weight:700;}
+.card-header .badge-best{background:var(--accent);color:#fff;font-size:.68rem;
+  font-weight:700;padding:3px 10px;border-radius:20px;margin-left:auto;}
+.card-body{padding:22px;}
+.inner-card{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:16px;}
+
+/* summary strip */
+.summary-strip{background:linear-gradient(135deg,var(--primary),var(--secondary));
+  color:#fff;border-radius:12px;padding:18px 24px;margin-bottom:22px;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.summary-strip .si{font-size:1.8rem;}
+.summary-strip h3{font-size:1rem;font-weight:700;margin-bottom:2px;}
+.summary-strip p{font-size:.82rem;opacity:.85;}
+.chip{display:inline-flex;align-items:center;gap:5px;
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+  color:#fff;padding:4px 12px;border-radius:20px;font-size:.75rem;font-weight:600;margin:2px;}
+
+/* kpi row */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px;}
+@media(max-width:900px){.kpi-row{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:500px){.kpi-row{grid-template-columns:1fr 1fr;}}
+.kpi{background:var(--card);border-radius:12px;
+  box-shadow:0 2px 12px rgba(0,0,0,.07);padding:18px 14px;
+  text-align:center;border-top:4px solid var(--secondary);}
+.kpi.k-blue{border-top-color:var(--secondary);}
+.kpi.k-green{border-top-color:var(--green);}
+.kpi.k-orange{border-top-color:var(--accent);}
+.kpi.k-red{border-top-color:var(--red);}
+.kpi.k-purple{border-top-color:var(--purple);}
+.kpi-icon{font-size:1.5rem;margin-bottom:6px;}
+.kpi-val{font-size:1.8rem;font-weight:800;color:var(--primary);
+  line-height:1;margin-bottom:4px;}
+.kpi-val.blue{color:var(--secondary);}
+.kpi-val.green{color:var(--green);}
+.kpi-val.orange{color:var(--accent);}
+.kpi-val.red{color:var(--red);}
+.kpi-val.purple{color:var(--purple);}
+.kpi-label{font-size:.7rem;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.06em;font-weight:600;margin-bottom:6px;}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.68rem;font-weight:700;}
+.pill-green{background:#d5f5e3;color:#1e8449;}
+.pill-yellow{background:#fef9e7;color:#9a7d0a;}
+.pill-red{background:#fdedec;color:#c0392b;}
+.pill-blue{background:#ebf5fb;color:#1a5276;}
+
+/* model deep dive cards */
+.model-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+@media(max-width:1000px){.model-cards{grid-template-columns:1fr 1fr;}}
+.mcard{background:var(--card);border:2px solid var(--border);border-radius:12px;
+  padding:16px;position:relative;transition:.2s;}
+.mcard.best{border-color:var(--accent);box-shadow:0 0 0 3px rgba(230,126,34,.15);}
+.mcard:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1);}
+.mcard-crown{position:absolute;top:10px;right:10px;font-size:1rem;}
+.mcard-name{font-weight:700;font-size:.85rem;color:var(--primary);margin-bottom:12px;}
+.mcard-metric{margin-bottom:8px;}
+.mcard-label{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.mcard-val{font-size:1.1rem;font-weight:700;color:var(--text);margin-top:1px;}
+.mbar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:3px;}
+.mbar-fill{height:100%;border-radius:2px;}
+
+/* grids */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+@media(max-width:760px){.g2,.g3{grid-template-columns:1fr;}}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:.84rem;}
+.tbl th{background:var(--bg);padding:9px 12px;text-align:left;font-weight:700;
+  color:var(--primary);border-bottom:2px solid var(--border);font-size:.78rem;}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--border);}
+.tbl tr:hover{background:var(--bg);}
+.tbl tr.best-row td{background:#ebf5fb;}
+.rank-badge{width:22px;height:22px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;font-size:.65rem;font-weight:700;}
+.rank-1{background:linear-gradient(135deg,#f39c12,#e67e22);color:#fff;}
+.rank-2{background:#dce3ed;color:var(--primary);}
+.rank-3{background:#f0f4f8;color:var(--muted);}
+.mini-bar{height:5px;background:var(--border);border-radius:3px;overflow:hidden;
+  margin-top:3px;width:80px;}
+.mini-fill-b{height:100%;border-radius:3px;background:var(--secondary);}
+.mini-fill-g{height:100%;border-radius:3px;background:var(--green);}
+
+/* feature importance */
+.feat-item{padding:7px 0;border-bottom:1px solid var(--border);}
+.feat-item:last-child{border-bottom:none;}
+.feat-top{display:flex;justify-content:space-between;margin-bottom:4px;}
+.feat-name{font-size:.81rem;font-weight:500;}
+.feat-pct{font-size:.75rem;color:var(--secondary);font-weight:700;}
+.feat-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.feat-fill{height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--secondary),var(--cyan));}
+
+/* chart */
+.chart-box{position:relative;height:240px;}
+.chart-box-lg{position:relative;height:280px;}
+
+/* section title */
+.sec-title{display:flex;align-items:center;gap:8px;margin-bottom:14px;
+  padding-bottom:10px;border-bottom:2px solid var(--border);}
+.sec-title span{font-size:1rem;}
+.sec-title h4{font-size:.92rem;font-weight:700;color:var(--primary);}
+.sec-title .best-tag{margin-left:auto;background:var(--accent);color:#fff;
+  font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:20px;}
+
+/* err row */
+.err-row{display:flex;justify-content:space-between;padding:7px 0;
+  border-bottom:1px solid var(--border);font-size:.82rem;}
+.err-row:last-child{border-bottom:none;}
+.err-val{font-weight:700;}
+
+/* info grid */
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+@media(max-width:700px){.info-grid{grid-template-columns:1fr;}}
+.info-item{background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:14px 16px;}
+.info-key{font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--muted);font-weight:600;margin-bottom:4px;}
+.info-val{font-size:.92rem;font-weight:700;color:var(--secondary);}
+
+/* comparison table */
+.cmp-table{width:100%;border-collapse:collapse;font-size:.83rem;}
+.cmp-table th{padding:9px 14px;text-align:left;font-size:.72rem;font-weight:700;
+  color:var(--primary);background:var(--bg);border-bottom:2px solid var(--border);}
+.cmp-table td{padding:10px 14px;border-bottom:1px solid var(--border);}
+.cmp-table tr:hover td{background:var(--bg);}
+.win{color:var(--green);font-weight:700;}
+
+/* page title */
+.page-title{margin-bottom:22px;}
+.page-title h2{font-size:1.5rem;font-weight:800;color:var(--primary);
+  display:flex;align-items:center;gap:10px;}
+.page-title p{font-size:.86rem;color:var(--muted);margin-top:4px;}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+.card{animation:fadeUp .35s ease both;}
+.card:nth-child(2){animation-delay:.05s;}
+.card:nth-child(3){animation-delay:.10s;}
+.card:nth-child(4){animation-delay:.15s;}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🏗️</span>
+  <div>
+    <h1>BUILDX — ML Performance Dashboard</h1>
+    <p>IS-456 · NBC-2016 · CPWD DSR 2023 Compliant · XGBoost + Ensemble</p>
+  </div>
+</header>
+<nav>
+  <a href="/">🏠 Home</a>
+  <a href="/quick-estimate">⚡ Quick Estimate</a>
+  <a href="/house-cost-calculator">🧮 Calculator</a>
+  <a href="/ml-metrics" class="active">🤖 ML Metrics</a>
+  <a href="/rates-manager">💹 Rates</a>
+</nav>
+
+<div class="container">
+
+  <div class="page-title">
+    <h2>🤖 ML Model Performance Intelligence</h2>
+    <p>All algorithms compared · Cross-validated accuracy · Feature importance · Actual vs Predicted</p>
+  </div>
+
+  <!-- Summary Strip -->
+  <div class="summary-strip">
+    <span class="si">📊</span>
+    <div>
+      <h3>Training Summary</h3>
+      <p>{{ arch.n_samples + struct.n_samples }} total samples · 80/20 train-test split · 5-fold cross-validation · log1p target transform</p>
+    </div>
+    <div style="margin-left:auto;display:flex;flex-wrap:wrap;">
+      <span class="chip">🏛️ Arch Best: {{ arch.best_model }}</span>
+      <span class="chip">🏗️ Struct Best: {{ struct.best_model }}</span>
+      <span class="chip">⚡ {{ arch.all_models|length }} Algorithms</span>
+      <span class="chip">✅ R²={{ arch.r2 }}</span>
+    </div>
+  </div>
+
+  <!-- ═══ ARCHITECTURAL ═══ -->
+  <div class="card">
+    <div class="card-header">
+      <span>🏛️</span>
+      <h3>Architectural Model — Performance Report</h3>
+      <span class="badge-best">👑 Best: {{ arch.best_model }}</span>
+    </div>
+    <div class="card-body">
+
+      <!-- KPIs -->
+      <div class="kpi-row">
+        {% set rc = 'pill-green' if arch.r2>=0.85 else ('pill-yellow' if arch.r2>=0.7 else 'pill-red') %}
+        <div class="kpi k-blue">
+          <div class="kpi-icon">🎯</div>
+          <div class="kpi-val blue">{{ arch.r2 }}</div>
+          <div class="kpi-label">R² Score (Test)</div>
+          <span class="pill {{ rc }}">{{ 'Excellent' if arch.r2>=0.85 else ('Good' if arch.r2>=0.7 else 'Needs Data') }}</span>
+        </div>
+        <div class="kpi k-orange">
+          <div class="kpi-icon">📐</div>
+          <div class="kpi-val orange">{{ arch.cv_r2 }}</div>
+          <div class="kpi-label">CV-R² (5-Fold)</div>
+          <span class="pill {{ 'pill-green' if arch.cv_r2>=0.8 else 'pill-yellow' }}">Cross-Validated</span>
+        </div>
+        <div class="kpi k-green">
+          <div class="kpi-icon">📉</div>
+          <div class="kpi-val green" style="font-size:1.3rem;">₹{{ '{:,.0f}'.format(arch.mae/1000) }}K</div>
+          <div class="kpi-label">Mean Abs Error</div>
+          <span class="pill pill-blue">MAE</span>
+        </div>
+        <div class="kpi k-red">
+          <div class="kpi-icon">📊</div>
+          <div class="kpi-val red">{{ arch.mape }}%</div>
+          <div class="kpi-label">MAPE</div>
+          <span class="pill {{ 'pill-green' if arch.mape<15 else 'pill-yellow' }}">Avg % Error</span>
+        </div>
+        <div class="kpi k-purple">
+          <div class="kpi-icon">🔬</div>
+          <div class="kpi-val purple" style="font-size:1.3rem;">₹{{ '{:,.0f}'.format(arch.rmse/1000) }}K</div>
+          <div class="kpi-label">RMSE</div>
+          <span class="pill pill-blue">Root MSE</span>
+        </div>
+      </div>
+
+      <!-- Model deep dive cards -->
+      <div class="sec-title"><span>⚔️</span><h4>All Algorithm Deep-Dive</h4></div>
+      <div class="model-cards">
+        {% set cols = ['blue','green','orange','purple','cyan'] %}
+        {% for m in arch.all_models %}
+        {% set col = cols[loop.index0 % 5] %}
+        {% set col_hex = {'blue':'#2980b9','green':'#27ae60','orange':'#e67e22','purple':'#8e44ad','cyan':'#1abc9c'}[col] %}
+        <div class="mcard {{ 'best' if m.name==arch.best_model else '' }}">
+          {% if m.name==arch.best_model %}<div class="mcard-crown">👑</div>{% endif %}
+          <div class="mcard-name">{{ m.name }}</div>
+          <div class="mcard-metric">
+            <div class="mcard-label">R² Score</div>
+            <div class="mcard-val" style="color:{{ col_hex }}">{{ m.r2 }}</div>
+            <div class="mbar"><div class="mbar-fill" style="width:{{ [0,(m.r2*100)|round|int]|max }}%;background:{{ col_hex }};"></div></div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">CV-R²</div>
+            <div class="mcard-val" style="color:{{ col_hex }}">{{ m.cv_r2 }}</div>
+            <div class="mbar"><div class="mbar-fill" style="width:{{ [0,(m.cv_r2*100)|round|int]|max }}%;background:{{ col_hex }};"></div></div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">MAE</div>
+            <div class="mcard-val" style="font-size:.88rem;">₹{{ '{:,.0f}'.format(m.mae/1000) }}K</div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">MAPE</div>
+            <div class="mcard-val" style="font-size:.9rem;color:{{ '#27ae60' if m.mape<15 else ('#e67e22' if m.mape<25 else '#e74c3c') }};">{{ m.mape }}%</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Shootout table + R² chart -->
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📋</span><h4>Algorithm Shootout — Ranked by CV-R²</h4></div>
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Model</th><th>R²</th><th>CV-R²</th><th>MAE ₹K</th><th>RMSE ₹K</th><th>MAPE%</th></tr></thead>
+            <tbody>
+            {% set sorted_a = arch.all_models|sort(attribute='cv_r2',reverse=True) %}
+            {% for m in sorted_a %}
+            {% set rank = loop.index %}
+            <tr class="{{ 'best-row' if m.name==arch.best_model else '' }}">
+              <td><span class="rank-badge rank-{{ rank if rank<=3 else '3' }}">{{ rank }}</span></td>
+              <td><strong>{{ '👑 ' if m.name==arch.best_model else '' }}{{ m.name }}</strong></td>
+              <td>{{ m.r2 }}<div class="mini-bar"><div class="mini-fill-b" style="width:{{ [0,(m.r2*100)|round|int]|max }}%"></div></div></td>
+              <td>{{ m.cv_r2 }}<div class="mini-bar"><div class="mini-fill-g" style="width:{{ [0,(m.cv_r2*100)|round|int]|max }}%"></div></div></td>
+              <td>{{ '{:,.0f}'.format(m.mae/1000) }}</td>
+              <td>{{ '{:,.0f}'.format(m.rmse/1000) }}</td>
+              <td style="color:{{ '#27ae60' if m.mape<15 else ('#e67e22' if m.mape<25 else '#e74c3c') }};">{{ m.mape }}%</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>📊</span><h4>R² Comparison Chart</h4></div>
+          <div class="chart-box"><canvas id="aC1"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Scatter + Feature Importance -->
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>🎯</span><h4>Actual vs Predicted (₹ Lakhs) — {{ arch.actual|length }} samples</h4></div>
+          <div class="chart-box"><canvas id="aC2"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>🔍</span><h4>Feature Importance — {{ arch.best_model }}</h4></div>
+          {% if arch.feat_importance %}
+            {% for f in arch.feat_importance[:10] %}
+            <div class="feat-item">
+              <div class="feat-top">
+                <span class="feat-name">{{ f.name }}</span>
+                <span class="feat-pct">{{ (f.importance*100)|round(1) }}%</span>
+              </div>
+              <div class="feat-track">
+                <div class="feat-fill" style="width:{{ (f.importance/arch.feat_importance[0].importance*100)|round|int }}%"></div>
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p style="color:var(--muted);font-size:.85rem;padding:12px 0;">Not available for this model.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- MAPE + Error Summary -->
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📉</span><h4>MAPE Comparison</h4></div>
+          <div class="chart-box"><canvas id="aC3"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>📌</span><h4>Error Metrics Summary</h4></div>
+          <div class="err-row"><span>Best Model</span><span class="err-val" style="color:var(--accent);">{{ arch.best_model }}</span></div>
+          <div class="err-row"><span>R² Score</span><span class="err-val" style="color:var(--secondary);">{{ arch.r2 }}</span></div>
+          <div class="err-row"><span>Cross-Val R²</span><span class="err-val" style="color:var(--accent);">{{ arch.cv_r2 }}</span></div>
+          <div class="err-row"><span>MAE</span><span class="err-val" style="color:var(--green);">₹{{ '{:,.0f}'.format(arch.mae) }}</span></div>
+          <div class="err-row"><span>RMSE</span><span class="err-val" style="color:var(--accent);">₹{{ '{:,.0f}'.format(arch.rmse) }}</span></div>
+          <div class="err-row"><span>MAPE</span><span class="err-val" style="color:{{ 'var(--green)' if arch.mape<15 else 'var(--accent)' }};">{{ arch.mape }}%</span></div>
+          <div class="err-row"><span>Training Samples</span><span class="err-val">{{ arch.n_samples }}</span></div>
+          <div class="err-row"><span>Overfitting Gap</span>
+            <span class="err-val" style="color:{{ 'var(--green)' if (arch.r2-arch.cv_r2)<0.05 else 'var(--accent)' }};">
+              {{ ((arch.r2-arch.cv_r2)*100)|round(1) }}%
+            </span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ STRUCTURAL ═══ -->
+  <div class="card">
+    <div class="card-header">
+      <span>🏗️</span>
+      <h3>Structural Model — Performance Report</h3>
+      <span class="badge-best">👑 Best: {{ struct.best_model }}</span>
+    </div>
+    <div class="card-body">
+
+      <div class="kpi-row">
+        {% set sc = 'pill-green' if struct.r2>=0.85 else ('pill-yellow' if struct.r2>=0.7 else 'pill-red') %}
+        <div class="kpi k-blue">
+          <div class="kpi-icon">🎯</div>
+          <div class="kpi-val blue">{{ struct.r2 }}</div>
+          <div class="kpi-label">R² Score (Test)</div>
+          <span class="pill {{ sc }}">{{ 'Excellent' if struct.r2>=0.85 else ('Good' if struct.r2>=0.7 else 'Needs Data') }}</span>
+        </div>
+        <div class="kpi k-orange">
+          <div class="kpi-icon">📐</div>
+          <div class="kpi-val orange">{{ struct.cv_r2 }}</div>
+          <div class="kpi-label">CV-R² (5-Fold)</div>
+          <span class="pill {{ 'pill-green' if struct.cv_r2>=0.8 else 'pill-yellow' }}">Cross-Validated</span>
+        </div>
+        <div class="kpi k-green">
+          <div class="kpi-icon">📉</div>
+          <div class="kpi-val green" style="font-size:1.3rem;">₹{{ '{:,.0f}'.format(struct.mae/1000) }}K</div>
+          <div class="kpi-label">Mean Abs Error</div>
+          <span class="pill pill-blue">MAE</span>
+        </div>
+        <div class="kpi k-red">
+          <div class="kpi-icon">📊</div>
+          <div class="kpi-val red">{{ struct.mape }}%</div>
+          <div class="kpi-label">MAPE</div>
+          <span class="pill {{ 'pill-green' if struct.mape<15 else 'pill-yellow' }}">Avg % Error</span>
+        </div>
+        <div class="kpi k-purple">
+          <div class="kpi-icon">🔬</div>
+          <div class="kpi-val purple" style="font-size:1.3rem;">₹{{ '{:,.0f}'.format(struct.rmse/1000) }}K</div>
+          <div class="kpi-label">RMSE</div>
+          <span class="pill pill-blue">Root MSE</span>
+        </div>
+      </div>
+
+      <div class="sec-title"><span>⚔️</span><h4>All Algorithm Deep-Dive</h4></div>
+      <div class="model-cards">
+        {% set cols = ['blue','green','orange','purple','cyan'] %}
+        {% for m in struct.all_models %}
+        {% set col = cols[loop.index0 % 5] %}
+        {% set col_hex = {'blue':'#2980b9','green':'#27ae60','orange':'#e67e22','purple':'#8e44ad','cyan':'#1abc9c'}[col] %}
+        <div class="mcard {{ 'best' if m.name==struct.best_model else '' }}">
+          {% if m.name==struct.best_model %}<div class="mcard-crown">👑</div>{% endif %}
+          <div class="mcard-name">{{ m.name }}</div>
+          <div class="mcard-metric">
+            <div class="mcard-label">R² Score</div>
+            <div class="mcard-val" style="color:{{ col_hex }}">{{ m.r2 }}</div>
+            <div class="mbar"><div class="mbar-fill" style="width:{{ [0,(m.r2*100)|round|int]|max }}%;background:{{ col_hex }};"></div></div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">CV-R²</div>
+            <div class="mcard-val" style="color:{{ col_hex }}">{{ m.cv_r2 }}</div>
+            <div class="mbar"><div class="mbar-fill" style="width:{{ [0,(m.cv_r2*100)|round|int]|max }}%;background:{{ col_hex }};"></div></div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">MAE</div>
+            <div class="mcard-val" style="font-size:.88rem;">₹{{ '{:,.0f}'.format(m.mae/1000) }}K</div>
+          </div>
+          <div class="mcard-metric">
+            <div class="mcard-label">MAPE</div>
+            <div class="mcard-val" style="font-size:.9rem;color:{{ '#27ae60' if m.mape<15 else ('#e67e22' if m.mape<25 else '#e74c3c') }};">{{ m.mape }}%</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📋</span><h4>Algorithm Shootout — Ranked</h4></div>
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Model</th><th>R²</th><th>CV-R²</th><th>MAE ₹K</th><th>RMSE ₹K</th><th>MAPE%</th></tr></thead>
+            <tbody>
+            {% set sorted_s = struct.all_models|sort(attribute='cv_r2',reverse=True) %}
+            {% for m in sorted_s %}
+            {% set rank = loop.index %}
+            <tr class="{{ 'best-row' if m.name==struct.best_model else '' }}">
+              <td><span class="rank-badge rank-{{ rank if rank<=3 else '3' }}">{{ rank }}</span></td>
+              <td><strong>{{ '👑 ' if m.name==struct.best_model else '' }}{{ m.name }}</strong></td>
+              <td>{{ m.r2 }}<div class="mini-bar"><div class="mini-fill-b" style="width:{{ [0,(m.r2*100)|round|int]|max }}%"></div></div></td>
+              <td>{{ m.cv_r2 }}<div class="mini-bar"><div class="mini-fill-g" style="width:{{ [0,(m.cv_r2*100)|round|int]|max }}%"></div></div></td>
+              <td>{{ '{:,.0f}'.format(m.mae/1000) }}</td>
+              <td>{{ '{:,.0f}'.format(m.rmse/1000) }}</td>
+              <td style="color:{{ '#27ae60' if m.mape<15 else ('#e67e22' if m.mape<25 else '#e74c3c') }};">{{ m.mape }}%</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>📊</span><h4>R² Comparison Chart</h4></div>
+          <div class="chart-box"><canvas id="sC1"></canvas></div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>🎯</span><h4>Actual vs Predicted (₹ Lakhs) — {{ struct.actual|length }} samples</h4></div>
+          <div class="chart-box"><canvas id="sC2"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>🔍</span><h4>Feature Importance — {{ struct.best_model }}</h4></div>
+          {% if struct.feat_importance %}
+            {% for f in struct.feat_importance[:10] %}
+            <div class="feat-item">
+              <div class="feat-top">
+                <span class="feat-name">{{ f.name }}</span>
+                <span class="feat-pct">{{ (f.importance*100)|round(1) }}%</span>
+              </div>
+              <div class="feat-track">
+                <div class="feat-fill" style="width:{{ (f.importance/struct.feat_importance[0].importance*100)|round|int if struct.feat_importance[0].importance>0 else 0 }}%"></div>
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p style="color:var(--muted);font-size:.85rem;padding:12px 0;">Not available.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📉</span><h4>MAPE Comparison</h4></div>
+          <div class="chart-box"><canvas id="sC3"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>📌</span><h4>Error Metrics Summary</h4></div>
+          <div class="err-row"><span>Best Model</span><span class="err-val" style="color:var(--accent);">{{ struct.best_model }}</span></div>
+          <div class="err-row"><span>R² Score</span><span class="err-val" style="color:var(--secondary);">{{ struct.r2 }}</span></div>
+          <div class="err-row"><span>Cross-Val R²</span><span class="err-val" style="color:var(--accent);">{{ struct.cv_r2 }}</span></div>
+          <div class="err-row"><span>MAE</span><span class="err-val" style="color:var(--green);">₹{{ '{:,.0f}'.format(struct.mae) }}</span></div>
+          <div class="err-row"><span>RMSE</span><span class="err-val" style="color:var(--accent);">₹{{ '{:,.0f}'.format(struct.rmse) }}</span></div>
+          <div class="err-row"><span>MAPE</span><span class="err-val" style="color:{{ 'var(--green)' if struct.mape<15 else 'var(--accent)' }};">{{ struct.mape }}%</span></div>
+          <div class="err-row"><span>Training Samples</span><span class="err-val">{{ struct.n_samples }}</span></div>
+          <div class="err-row"><span>Overfitting Gap</span>
+            <span class="err-val" style="color:{{ 'var(--green)' if (struct.r2-struct.cv_r2)<0.05 else 'var(--accent)' }};">
+              {{ ((struct.r2-struct.cv_r2)*100)|round(1) }}%
+            </span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ HEAD TO HEAD ═══ -->
+  <div class="card">
+    <div class="card-header"><span>⚖️</span><h3>Head-to-Head — Architectural vs Structural</h3></div>
+    <div class="card-body">
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📈</span><h4>R² Score Comparison</h4></div>
+          <div class="chart-box-lg"><canvas id="cmp1"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>📉</span><h4>Error Metrics (₹ Thousands)</h4></div>
+          <div class="chart-box-lg"><canvas id="cmp2"></canvas></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="inner-card">
+          <div class="sec-title"><span>📊</span><h4>MAPE Comparison</h4></div>
+          <div class="chart-box"><canvas id="cmp3"></canvas></div>
+        </div>
+        <div class="inner-card">
+          <div class="sec-title"><span>⚖️</span><h4>Side-by-Side Metrics</h4></div>
+          <table class="cmp-table">
+            <thead><tr><th>Metric</th><th>Architectural</th><th>Structural</th><th>Winner</th></tr></thead>
+            <tbody>
+            <tr><td>Best Model</td>
+              <td style="color:var(--accent);font-weight:600;">{{ arch.best_model }}</td>
+              <td style="color:var(--accent);font-weight:600;">{{ struct.best_model }}</td>
+              <td>—</td></tr>
+            <tr><td>R² Score</td>
+              <td class="{{ 'win' if arch.r2>=struct.r2 else '' }}">{{ arch.r2 }}</td>
+              <td class="{{ 'win' if struct.r2>arch.r2 else '' }}">{{ struct.r2 }}</td>
+              <td style="color:var(--green);">{{ '🏛️ Arch' if arch.r2>=struct.r2 else '🏗️ Struct' }}</td></tr>
+            <tr><td>CV-R²</td>
+              <td class="{{ 'win' if arch.cv_r2>=struct.cv_r2 else '' }}">{{ arch.cv_r2 }}</td>
+              <td class="{{ 'win' if struct.cv_r2>arch.cv_r2 else '' }}">{{ struct.cv_r2 }}</td>
+              <td style="color:var(--green);">{{ '🏛️ Arch' if arch.cv_r2>=struct.cv_r2 else '🏗️ Struct' }}</td></tr>
+            <tr><td>MAE</td>
+              <td class="{{ 'win' if arch.mae<=struct.mae else '' }}">₹{{ '{:,.0f}'.format(arch.mae/1000) }}K</td>
+              <td class="{{ 'win' if struct.mae<arch.mae else '' }}">₹{{ '{:,.0f}'.format(struct.mae/1000) }}K</td>
+              <td style="color:var(--green);">{{ '🏛️ Arch' if arch.mae<=struct.mae else '🏗️ Struct' }}</td></tr>
+            <tr><td>MAPE</td>
+              <td class="{{ 'win' if arch.mape<=struct.mape else '' }}">{{ arch.mape }}%</td>
+              <td class="{{ 'win' if struct.mape<arch.mape else '' }}">{{ struct.mape }}%</td>
+              <td style="color:var(--green);">{{ '🏛️ Arch' if arch.mape<=struct.mape else '🏗️ Struct' }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TRAINING CONFIG ═══ -->
+  <div class="card">
+    <div class="card-header"><span>⚙️</span><h3>Training Configuration</h3></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-key">Total Rows</div><div class="info-val">{{ arch.n_samples + struct.n_samples }}</div></div>
+        <div class="info-item"><div class="info-key">Train / Test Split</div><div class="info-val">80% / 20%</div></div>
+        <div class="info-item"><div class="info-key">Cross-Validation</div><div class="info-val">5-fold CV</div></div>
+        <div class="info-item"><div class="info-key">Target Transform</div><div class="info-val">log1p(cost)</div></div>
+        <div class="info-item"><div class="info-key">Imputation</div><div class="info-val">Median</div></div>
+        <div class="info-item"><div class="info-key">Outlier Removal</div><div class="info-val">2%–98% IQR</div></div>
+        <div class="info-item"><div class="info-key">Arch Best Model</div><div class="info-val">{{ arch.best_model }}</div></div>
+        <div class="info-item"><div class="info-key">Struct Best Model</div><div class="info-val">{{ struct.best_model }}</div></div>
+        <div class="info-item"><div class="info-key">Rate Standard</div><div class="info-val">CPWD DSR 2023</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const A = {{ arch   | tojson }};
+const S = {{ struct | tojson }};
+Chart.defaults.color = '#7f8c8d';
+Chart.defaults.borderColor = '#dce3ed';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+Chart.defaults.font.size = 11;
+
+const COLORS=['#2980b9','#27ae60','#e67e22','#8e44ad','#1abc9c'];
+const DIMS=['rgba(41,128,185,.2)','rgba(39,174,96,.2)','rgba(230,126,34,.2)','rgba(142,68,173,.2)','rgba(26,188,156,.2)'];
+
+function barChart(id, data) {
+  const names = data.all_models.map(m=>m.name);
+  new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels:names,datasets:[
+      {label:'Test R²',data:data.all_models.map(m=>m.r2),
+       backgroundColor:names.map((_,i)=>DIMS[i%5]),
+       borderColor:names.map((_,i)=>COLORS[i%5]),borderWidth:2,borderRadius:6},
+      {label:'CV-R²',data:data.all_models.map(m=>m.cv_r2),
+       backgroundColor:names.map((_,i)=>DIMS[(i+2)%5]),
+       borderColor:names.map((_,i)=>COLORS[(i+2)%5]),borderWidth:2,borderRadius:6},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{boxWidth:10}}},
+      scales:{y:{min:Math.min(-0.05,...data.all_models.map(m=>Math.min(m.r2,m.cv_r2)))-0.02,max:1.02,
+                  grid:{color:'#dce3ed'},ticks:{callback:v=>v.toFixed(2)}},
+               x:{grid:{color:'#dce3ed'}}}}
+  });
+}
+
+function mapeChart(id, data) {
+  new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels:data.all_models.map(m=>m.name),datasets:[{
+      label:'MAPE %',data:data.all_models.map(m=>m.mape),
+      backgroundColor:data.all_models.map(m=>m.mape<15?'rgba(39,174,96,.25)':m.mape<25?'rgba(230,126,34,.25)':'rgba(231,76,60,.25)'),
+      borderColor:data.all_models.map(m=>m.mape<15?'#27ae60':m.mape<25?'#e67e22':'#e74c3c'),
+      borderWidth:2,borderRadius:6,
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:'#dce3ed'},ticks:{callback:v=>v+'%'}},x:{grid:{color:'#dce3ed'}}}}
+  });
+}
+
+function scatter(id, data) {
+  const pts=data.actual.map((a,i)=>({x:a,y:data.predicted[i]}));
+  const all=[...data.actual,...data.predicted];
+  const mn=Math.min(...all),mx=Math.max(...all);
+  new Chart(document.getElementById(id),{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Predictions',data:pts,backgroundColor:'rgba(41,128,185,.4)',
+       borderColor:'#2980b9',borderWidth:1.5,pointRadius:5,pointHoverRadius:7},
+      {label:'Perfect fit',data:[{x:mn,y:mn},{x:mx,y:mx}],type:'line',
+       borderColor:'#e67e22',borderWidth:1.5,borderDash:[6,4],pointRadius:0,fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{boxWidth:10}},
+        tooltip:{callbacks:{label:c=>`Actual ₹${c.parsed.x}L  →  Pred ₹${c.parsed.y}L`}}},
+      scales:{
+        x:{title:{display:true,text:'Actual (₹ Lakhs)',color:'#7f8c8d'},grid:{color:'#dce3ed'}},
+        y:{title:{display:true,text:'Predicted (₹ Lakhs)',color:'#7f8c8d'},grid:{color:'#dce3ed'}}
+      }}
+  });
+}
+
+new Chart(document.getElementById('cmp1'),{type:'bar',
+  data:{labels:['Test R²','CV-R²'],datasets:[
+    {label:'Architectural',data:[A.r2,A.cv_r2],backgroundColor:'rgba(41,128,185,.2)',borderColor:'#2980b9',borderWidth:2,borderRadius:6},
+    {label:'Structural',   data:[S.r2,S.cv_r2],backgroundColor:'rgba(39,174,96,.2)', borderColor:'#27ae60',borderWidth:2,borderRadius:6},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{boxWidth:10}}},
+    scales:{y:{min:0,max:1.05,grid:{color:'#dce3ed'},ticks:{callback:v=>v.toFixed(2)}},x:{grid:{color:'#dce3ed'}}}}
+});
+
+new Chart(document.getElementById('cmp2'),{type:'bar',
+  data:{labels:['MAE (₹K)','RMSE (₹K)'],datasets:[
+    {label:'Architectural',data:[+(A.mae/1000).toFixed(1),+(A.rmse/1000).toFixed(1)],backgroundColor:'rgba(230,126,34,.2)',borderColor:'#e67e22',borderWidth:2,borderRadius:6},
+    {label:'Structural',   data:[+(S.mae/1000).toFixed(1),+(S.rmse/1000).toFixed(1)],backgroundColor:'rgba(231,76,60,.2)', borderColor:'#e74c3c',borderWidth:2,borderRadius:6},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{boxWidth:10}}},
+    scales:{y:{grid:{color:'#dce3ed'},ticks:{callback:v=>'₹'+v+'K'}},x:{grid:{color:'#dce3ed'}}}}
+});
+
+new Chart(document.getElementById('cmp3'),{type:'bar',
+  data:{labels:['Architectural','Structural'],datasets:[{
+    label:'MAPE %',data:[A.mape,S.mape],
+    backgroundColor:['rgba(41,128,185,.2)','rgba(39,174,96,.2)'],
+    borderColor:['#2980b9','#27ae60'],borderWidth:2,borderRadius:6,
+  }]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'#dce3ed'},ticks:{callback:v=>v+'%'}},x:{grid:{color:'#dce3ed'}}}}
+});
+
+barChart('aC1',A); barChart('sC1',S);
+scatter('aC2',A);  scatter('sC2',S);
+mapeChart('aC3',A); mapeChart('sC3',S);
+</script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+"""Unit & engineering verification tests for FEA, ETABS dynamics, and IS-456 sizing."""
+import math
+from civil_suite.fea_solver import E_MODULUS_KPA, analyze_etabs_building, solve_frame_fea
+from civil_suite.structural_engine import analyze_building_structure
+
+
+def test_fixed_fixed_beam_exact_statics():
+    # L = 6m, unfactored UDL = 20 kN/m, load_combo = 1.5(DL+LL) => w = 30 kN/m
+    res = solve_frame_fea({
+        'load_combo': '1.5(DL+LL)',
+        'nodes': [
+            {'id': 'N1', 'x': 0, 'y': 0, 'restraint': 'fixed'},
+            {'id': 'N2', 'x': 6, 'y': 0, 'restraint': 'fixed'},
+        ],
+        'members': [
+            {
+                'id': 'B1', 'n1': 'N1', 'n2': 'N2',
+                'b_mm': 300, 'd_mm': 500, 'material': 'M25',
+                'udl_kn_m': 20, 'include_sw': False,
+            }
+        ],
+        'nodal_loads': [],
+    })
+    assert abs(res['summary']['max_moment_knm'] - 90.0) < 0.05
+    assert abs(res['summary']['max_shear_kn'] - 90.0) < 0.05
+    assert abs(res['summary']['total_vertical_reaction_kn'] - 180.0) < 0.05
+    # Midspan moment = wL^2/24 = 45 kN-m
+    mid = res['members'][0]['samples'][8]
+    assert abs(mid['moment_knm'] - 45.0) < 0.05
+
+
+def test_cantilever_tip_load_exact_deflection_and_moment():
+    # L = 4m, tip load P_unfactored = -10 kN, factor 1.5 => P = 15 kN downward
+    b_m, d_m, L = 0.30, 0.50, 4.0
+    E = E_MODULUS_KPA['M25']
+    I = b_m * (d_m ** 3) / 12.0
+    P = 15.0
+    expected_deflection_mm = (P * (L ** 3) / (3.0 * E * I)) * 1000.0
+
+    res = solve_frame_fea({
+        'load_combo': '1.5(DL+LL)',
+        'nodes': [
+            {'id': 'N1', 'x': 0, 'y': 0, 'restraint': 'fixed'},
+            {'id': 'N2', 'x': 4, 'y': 0, 'restraint': 'free'},
+        ],
+        'members': [
+            {
+                'id': 'C1', 'n1': 'N1', 'n2': 'N2',
+                'b_mm': 300, 'd_mm': 500, 'material': 'M25',
+                'udl_kn_m': 0, 'include_sw': False,
+            }
+        ],
+        'nodal_loads': [{'node_id': 'N2', 'fx': 0, 'fy': -10, 'mz': 0}],
+    })
+    assert abs(res['summary']['max_moment_knm'] - 60.0) < 0.05
+    assert abs(res['summary']['max_shear_kn'] - 15.0) < 0.05
+    assert abs(res['summary']['max_displacement_mm'] - expected_deflection_mm) < 0.05
+
+
+def test_etabs_modal_periods_and_drift():
+    et = analyze_etabs_building({
+        'floors': 6, 'floor_height_m': 3.2, 'bays_x': 3, 'bay_x_m': 4.5,
+        'width_m': 12, 'col_size_mm': 350, 'concrete_grade': 'M25',
+        'seismic_zone': 'III', 'soil_type': 'II', 'wind_speed_ms': 39,
+    })
+    modes = et['modes']
+    assert len(modes) == 3
+    assert modes[0]['period_s'] > modes[1]['period_s'] > modes[2]['period_s'] > 0
+    assert et['summary']['drift_limit_ratio'] == 0.004
+    assert len(et['storeys']) == 6
+    # Base storey shear equals total seismic base shear
+    assert abs(et['storeys'][0]['shear_eq_kn'] - et['summary']['base_shear_eq_kn']) < 0.5
+
+
+def test_is456_building_structure_bounds():
+    res = analyze_building_structure({
+        'length_m': 16.0, 'width_m': 12.0, 'floors': 4,
+        'concrete_grade': 'M25', 'steel_grade': 'Fe500D', 'sbc_kpa': 200,
+    })
+    assert res['design']['column']['b_mm'] >= 230
+    assert res['design']['slab']['thickness_mm'] >= 125
+    assert res['takeoff']['concrete_m3'] > 0
+    assert res['takeoff']['steel_kg'] > 0
+    assert res['takeoff']['formwork_m2'] > 0
+
+
+def test_is2502_bbs_formula_and_totals():
+    from civil_suite.structural_engine import compute_bar_bending_schedule
+
+    res = analyze_building_structure({
+        'length_m': 15.0, 'width_m': 12.0, 'floors': 3,
+        'concrete_grade': 'M25', 'steel_grade': 'Fe500D', 'sbc_kpa': 180,
+    })
+    bbs = compute_bar_bending_schedule(res)
+    assert len(bbs['items']) == 7
+    # Exact IS-456 Ld/phi ratio for M25 HYSD (tau_bd = 1.4 * 1.6 = 2.24 MPa): 0.87*500 / (4*2.24) = 48.55 -> 48.5 or 48.6
+    assert 48.0 <= bbs['ld_phi_ratio'] <= 49.0
+    calc_sum = round(sum(row['weight_kg'] for row in bbs['items']), 1)
+    assert abs(bbs['total_steel_kg'] - calc_sum) < 0.2
+    assert abs(sum(bbs['summary_by_dia_kg'].values()) - bbs['total_steel_kg']) < 0.5
+
+
+def test_bim_elements_and_3d_clash_detection():
+    from civil_suite.structural_engine import detect_bim_clashes, generate_bim_elements
+
+    res = analyze_building_structure({'length_m': 15.0, 'width_m': 12.0, 'floors': 3})
+    bim_clear = generate_bim_elements(res, {'mep_clash_demo': False})
+    clashes_clear = detect_bim_clashes(bim_clear, res)
+    assert clashes_clear['status'] == 'CLEAR'
+    assert clashes_clear['total_clashes'] == 0
+
+    bim_clash = generate_bim_elements(res, {'mep_clash_demo': True})
+    clashes_found = detect_bim_clashes(bim_clash, res)
+    assert clashes_found['status'] == 'CLASH_FOUND'
+    assert clashes_found['critical_count'] >= 3
+    assert any(c['category'] == 'MEP vs Structural Beam' for c in clashes_found['clashes'])
+
+
+def test_infer_bim_from_cad_entities():
+    from civil_suite.structural_engine import infer_bim_params_from_cad
+
+    inf = infer_bim_params_from_cad([
+        {'type': 'room', 'x': 0, 'y': 0, 'w': 6.0, 'h': 5.0, 'label': 'Living'},
+        {'type': 'room', 'x': 6.0, 'y': 0, 'w': 4.0, 'h': 5.0, 'label': 'Kitchen'},
+        {'type': 'wall', 'x1': 0, 'y1': 5.0, 'x2': 10.0, 'y2': 5.0},
+    ])
+    assert inf['length_m'] == 10.0
+    assert inf['width_m'] == 5.0
+    assert len(inf['cad_walls']) >= 6
+
+
+def test_simply_supported_point_load_via_end_releases():
+    # Hinged-hinged ISMB-300 beam L=6m with 20kN unfactored center point load -> 30kN factored
+    res = solve_frame_fea({
+        'load_combo': '1.5(DL+LL)',
+        'nodes': [
+            {'id': 'N1', 'x': 0, 'y': 0, 'restraint': 'fixed'},
+            {'id': 'N2', 'x': 6, 'y': 0, 'restraint': 'fixed'},
+        ],
+        'members': [{
+            'id': 'B1', 'n1': 'N1', 'n2': 'N2',
+            'profile': 'ISMB-300', 'udl_kn_m': 0, 'include_sw': False,
+            'point_load_kn': 20.0, 'point_load_ratio': 0.5,
+            'release_start': 'moment', 'release_end': 'moment',
+        }],
+    })
+    assert abs(res['nodes'][0]['mz_knm']) < 0.05
+    assert abs(res['nodes'][1]['mz_knm']) < 0.05
+    assert abs(res['nodes'][0]['ry_kn'] - 15.0) < 0.05
+    mid = res['members'][0]['samples'][8]
+    assert abs(mid['moment_knm'] - 45.0) < 0.05  # P*L/4 = 30*6/4
+    assert 'ISMB-300' in res['members'][0]['section']
+
+
+def test_3d_space_frame_cantilever_biaxial_exact_mechanics():
+    from civil_suite.fea_solver import solve_3d_frame_fea
+
+    b_m, d_m, L = 0.25, 0.40, 4.0
+    E = E_MODULUS_KPA['M25']
+    Iz = (b_m * (d_m ** 3)) / 12.0
+    Iy = (d_m * (b_m ** 3)) / 12.0
+    fy_factored = -15.0  # -10 * 1.5
+    fz_factored = 12.0   # +8 * 1.5 under 1.5(DL+EQX)
+
+    expected_dy_mm = (fy_factored * (L ** 3) / (3.0 * E * Iz)) * 1000.0
+    expected_dz_mm = (fz_factored * (L ** 3) / (3.0 * E * Iy)) * 1000.0
+
+    res = solve_3d_frame_fea({
+        'load_combo': '1.5(DL+EQX)',
+        'nodes': [
+            {'id': 'N1', 'x': 0, 'y': 0, 'z': 0, 'restraint': 'fixed'},
+            {'id': 'N2', 'x': L, 'y': 0, 'z': 0, 'restraint': 'free'},
+        ],
+        'members': [{
+            'id': 'B1', 'n1': 'N1', 'n2': 'N2',
+            'b_mm': 250, 'd_mm': 400, 'material': 'M25', 'udl_kn_m': 0, 'include_sw': False,
+        }],
+        'nodal_loads': [{'node_id': 'N2', 'fx': 0, 'fy': -10, 'fz': 8}],
+    })
+    tip = res['nodes'][1]
+    assert abs(tip['uy_mm'] - expected_dy_mm) < 0.05
+    assert abs(tip['uz_mm'] - expected_dz_mm) < 0.05
+    assert abs(res['members'][0]['mz_knm'] - 60.0) < 0.05
+    assert abs(res['members'][0]['my_knm'] - 48.0) < 0.05
+
+    # Also test 3D Portal Frame Generator (2x2x2 -> 27 nodes -> 162 DOFs)
+    wiz = solve_3d_frame_fea({'bays_x': 2, 'bays_z': 2, 'floors': 2})
+    assert wiz['summary']['total_dofs'] == 162
+    assert wiz['summary']['total_vertical_reaction_kn'] > 500.0
+
+
+def test_2d_to_3d_architectural_extrusion_specs():
+    from civil_suite.structural_engine import (
+        analyze_building_structure,
+        generate_bim_elements,
+        infer_bim_params_from_cad,
+    )
+
+    inf = infer_bim_params_from_cad([
+        {'type': 'room', 'x': 0, 'y': 0, 'w': 6.0, 'h': 5.0, 'label': 'Living'},
+        {'type': 'room', 'x': 6.0, 'y': 0, 'w': 4.0, 'h': 5.0, 'label': 'Bedroom'},
+        {'type': 'door', 'x': 2.5, 'y': 0, 'width': 1.0, 'angle': 0},
+        {'type': 'window', 'x': 8.0, 'y': 5.0, 'width': 1.5, 'angle': 0},
+    ])
+    assert inf['door_count'] == 1 and inf['window_count'] == 1
+
+    res = analyze_building_structure({'length_m': inf['length_m'], 'width_m': inf['width_m'], 'floors': 2})
+    bim = generate_bim_elements(res, {
+        'cad_walls': inf['cad_walls'],
+        'cad_openings': inf['cad_openings'],
+        'wall_thickness_m': 0.30,
+        'plinth_height_m': 0.60,
+        'parapet_height_m': 1.0,
+        'door_height_m': 2.20,
+        'window_sill_m': 0.85,
+        'window_height_m': 1.30,
+        'roof_type': 'pitched',
+    })
+    types = {e['ifc_type'] for e in bim['elements']}
+    assert {'IfcDoor', 'IfcWindow', 'IfcRoof', 'IfcWall'}.issubset(types)
+    assert any(e['mark'] == 'L0-PLINTH' and e['dy'] == 0.60 for e in bim['elements'])
+    assert any(e['mark'] == 'ROOF-PARAPET-N' and e['dy'] == 1.0 for e in bim['elements'])
+    doors = [e for e in bim['elements'] if e['ifc_type'] == 'IfcDoor']
+    assert len(doors) == 2 and doors[0]['dy'] == 2.20

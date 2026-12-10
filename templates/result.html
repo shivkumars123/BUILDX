@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Estimate Result — BUILDX</title>
+<style>
+:root{--primary:#1a3a5c;--secondary:#2980b9;--accent:#e67e22;--green:#27ae60;
+  --red:#e74c3c;--bg:#f0f4f8;--card:#fff;--text:#2c3e50;--muted:#7f8c8d;--border:#dce3ed;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(135deg,var(--primary),#1e5799);color:#fff;
+  padding:16px 32px;display:flex;align-items:center;gap:14px;}
+header h1{font-size:1.4rem;font-weight:800;}
+nav{background:var(--primary);padding:0 32px;display:flex;gap:0;border-bottom:3px solid var(--accent);}
+nav a{color:#cde;padding:10px 16px;text-decoration:none;font-size:.85rem;font-weight:500;}
+nav a:hover{background:rgba(255,255,255,.15);color:#fff;}
+.container{max-width:1060px;margin:30px auto;padding:0 20px;}
+.card{background:var(--card);border-radius:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;margin-bottom:22px;}
+.card-header{background:linear-gradient(90deg,var(--primary),var(--secondary));
+  color:#fff;padding:14px 22px;display:flex;align-items:center;gap:10px;}
+.card-header h3{font-size:1rem;font-weight:700;}
+.card-body{padding:22px;}
+.cost-hero{background:linear-gradient(135deg,var(--primary),var(--secondary));
+  color:#fff;border-radius:14px;padding:28px;text-align:center;margin-bottom:22px;}
+.cost-hero .main-cost{font-size:3rem;font-weight:900;letter-spacing:-1px;}
+.cost-hero .sub{font-size:1rem;opacity:.85;margin-top:4px;}
+.cost-hero .gst-cost{font-size:1.4rem;font-weight:700;opacity:.9;
+  margin-top:10px;padding:8px 20px;background:rgba(255,255,255,.15);
+  border-radius:8px;display:inline-block;}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px;}
+.stat{background:var(--card);border-radius:12px;padding:16px;text-align:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.06);border-top:3px solid var(--secondary);}
+.stat.green{border-top-color:var(--green);}
+.stat.orange{border-top-color:var(--accent);}
+.stat .val{font-size:1.5rem;font-weight:800;color:var(--primary);}
+.stat .lbl{font-size:.75rem;color:var(--muted);margin-top:3px;}
+.tbl{width:100%;border-collapse:collapse;font-size:.88rem;}
+.tbl th{background:var(--bg);padding:9px 12px;text-align:left;
+  font-weight:700;color:var(--primary);border-bottom:2px solid var(--border);}
+.tbl td{padding:8px 12px;border-bottom:1px solid var(--border);}
+.tbl tr:hover{background:#fafbfc;}
+.tbl .total-row{background:var(--bg);font-weight:700;}
+.tbl .grand-row{background:linear-gradient(90deg,#d5f5e3,#fff);font-weight:800;font-size:.95rem;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;}
+.badge-green{background:#d5f5e3;color:#1e8449;}
+.badge-yellow{background:#fef9e7;color:#b7950b;}
+.badge-red{background:#fadbd8;color:#c0392b;}
+.badge-blue{background:#e8f4fd;color:#1a5276;}
+.progress-ring{width:120px;height:120px;margin:0 auto 10px;}
+.phase-bar{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.phase-bar .bar{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden;}
+.phase-bar .fill{height:100%;border-radius:4px;
+  background:linear-gradient(90deg,var(--secondary),var(--accent));}
+.phase-bar .label{font-size:.82rem;min-width:200px;}
+.phase-bar .pct{font-size:.82rem;color:var(--muted);min-width:40px;text-align:right;}
+.ve-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.ve-item:last-child{border-bottom:none;}
+.ve-cat{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  padding:3px 10px;font-size:.75rem;font-weight:700;color:var(--primary);white-space:nowrap;height:fit-content;}
+.ve-text{font-size:.86rem;color:var(--text);flex:1;}
+.ve-saving{font-size:.78rem;font-weight:700;color:var(--green);}
+.action-bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:11px 22px;
+  border:none;border-radius:10px;font-size:.88rem;font-weight:700;
+  cursor:pointer;transition:all .2s;text-decoration:none;}
+.btn-primary{background:linear-gradient(135deg,var(--secondary),var(--primary));color:#fff;}
+.btn-primary:hover{transform:translateY(-2px);}
+.btn-success{background:linear-gradient(135deg,var(--green),#1e8449);color:#fff;}
+.btn-success:hover{transform:translateY(-2px);}
+.btn-outline{background:#fff;border:2px solid var(--secondary);color:var(--secondary);}
+.btn-outline:hover{background:var(--secondary);color:#fff;}
+.btn-orange{background:linear-gradient(135deg,var(--accent),#d35400);color:#fff;}
+.btn-budget{background:linear-gradient(135deg,#6c63ff,#4f46e5);color:#fff;}
+.btn-budget:hover{transform:translateY(-2px);}
+.btn-optimise{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;}
+.btn-optimise:hover{transform:translateY(-2px);}
+.btn-sm{padding:8px 14px;font-size:.8rem;}
+.error-box{background:#fadbd8;border:2px solid var(--red);border-radius:12px;
+  padding:24px;text-align:center;margin:40px auto;max-width:600px;}
+.bench-bar{display:flex;align-items:center;gap:12px;margin-top:10px;}
+.bench-bar .bar{flex:1;height:12px;background:var(--border);border-radius:6px;overflow:hidden;}
+.bench-bar .fill-b{height:100%;background:var(--secondary);border-radius:6px;}
+.bench-bar .fill-y{height:100%;background:var(--accent);border-radius:6px;}
+.carbon-icon{font-size:2rem;text-align:center;margin-bottom:8px;}
+footer{background:var(--primary);color:#aac;text-align:center;
+  padding:18px;font-size:.8rem;margin-top:40px;}
+@media(max-width:640px){.two-col{grid-template-columns:1fr;}.stats-row{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:1.8rem">🏗️</span>
+  <div>
+    <h1>BUILDX — Estimation Result</h1>
+    <p style="font-size:.8rem;opacity:.8">IS-456 · NBC-2016 · CPWD DSR 2023 Compliant</p>
+  </div>
+</header>
+<nav>
+  <a href="/">🏠 Home</a>
+  <a href="/quick-estimate">⚡ Quick Estimate</a>
+  <a href="/house-cost-calculator">🧮 Calculator</a>
+  <a href="/ml-metrics">📊 ML Metrics</a>
+  <a href="/rates-manager">💹 Rates</a>
+</nav>
+
+<div class="container">
+{% if error %}
+  <div class="error-box">
+    <div style="font-size:2.5rem;margin-bottom:12px">⚠️</div>
+    <h3 style="color:var(--red);margin-bottom:8px">Estimation Error</h3>
+    <p style="color:#666;margin-bottom:16px">{{ error }}</p>
+    <a href="/" class="btn btn-primary">← Try Again</a>
+  </div>
+{% elif estimate %}
+  {% set tc = estimate.total_cost %}
+  {% set twg = estimate.total_with_gst %}
+
+  <!-- Action Bar -->
+  <div class="action-bar">
+    <a href="/" class="btn btn-outline">← New Estimate</a>
+    {% if estimate.pdf_report %}
+    <a href="/download/{{ estimate.pdf_report }}" class="btn btn-primary">📄 Download PDF</a>
+    {% endif %}
+    {% if estimate.excel_report %}
+    <a href="/download/{{ estimate.excel_report }}" class="btn btn-success">📊 Download Excel (5 sheets)</a>
+    {% endif %}
+    <button class="btn btn-orange btn-sm" onclick="exportToBIM()">🔷 Export BIM360</button>
+    <button class="btn btn-outline btn-sm" onclick="exportToProcore()">🔶 Export Procore</button>
+    <button class="btn btn-outline btn-sm" onclick="exportRevitCSV()">🔵 Revit CSV</button>
+    <button class="btn btn-outline btn-sm" onclick="exportMSProject()">📅 MS Project</button>
+    <button class="btn btn-budget btn-sm" onclick="goToBudget()">💰 Create Budget</button>
+    <button class="btn btn-optimise btn-sm" onclick="goToOptimiser()">⚡ Optimise Budget</button>
+  </div>
+
+  <!-- Cost Hero -->
+  <div class="cost-hero">
+    <div style="font-size:.9rem;opacity:.8;margin-bottom:6px">
+      📋 {{ estimate.project_name }} &nbsp;·&nbsp;
+      {{ estimate.plan_type|title }} &nbsp;·&nbsp;
+      {{ estimate.region|title if estimate.region else 'Bangalore' }} &nbsp;·&nbsp;
+      {{ estimate.spec|title if estimate.spec else 'Standard' }} Grade
+    </div>
+    <div class="main-cost">₹ {{ '{:,.0f}'.format(tc) }}</div>
+    <div class="sub">Total Cost (Excl. GST) &nbsp;·&nbsp; {{ estimate.estimation_method }}</div>
+    {% if twg and twg != tc %}
+    <div class="gst-cost">₹ {{ '{:,.0f}'.format(twg) }} <span style="font-size:.8rem;font-weight:400"> Incl. GST</span></div>
+    {% endif %}
+  </div>
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat">
+      <div class="val">₹ {{ '{:,.0f}'.format(estimate.cost_per_sqft) }}</div>
+      <div class="lbl">per sqft (Excl. GST)</div>
+    </div>
+    <div class="stat">
+      <div class="val">{{ '{:,.0f}'.format(estimate.builtup_area_sqft) }}</div>
+      <div class="lbl">Built-Up Area (sqft)</div>
+    </div>
+    <div class="stat">
+      <div class="val">{{ '{:,.0f}'.format(estimate.carpet_area_sqft) }}</div>
+      <div class="lbl">Carpet Area (sqft)</div>
+    </div>
+    <div class="stat green">
+      <div class="val">₹ {{ '{:,.0f}'.format(estimate.material_total) }}</div>
+      <div class="lbl">Material Cost</div>
+    </div>
+    <div class="stat orange">
+      <div class="val">₹ {{ '{:,.0f}'.format(estimate.labour_total) }}</div>
+      <div class="lbl">Labour Cost</div>
+    </div>
+    <div class="stat">
+      <div class="val">{{ estimate.floor_count if estimate.floor_count else 1 }}</div>
+      <div class="lbl">Floors</div>
+    </div>
+  </div>
+
+  <!-- ══ 3-Prediction Comparison Panel ══ -->
+  {% set ml_cost  = estimate.ml_predicted_cost %}
+  {% set rule_cost = estimate.rule_based_cost %}
+  {% set final_cost = estimate.total_cost %}
+
+  <div class="card" style="margin-bottom:22px;border:2px solid var(--secondary);">
+    <div class="card-header" style="background:linear-gradient(90deg,#1a3a5c,#2471a3);">
+      <span>🤖</span>
+      <h3>Prediction Engine — All 3 Estimates</h3>
+      <span style="margin-left:auto;font-size:.78rem;opacity:.85;">{{ estimate.estimation_method }}</span>
+    </div>
+    <div class="card-body" style="padding:20px;">
+
+      <!-- 3 cards side by side -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;">
+
+        <!-- ML Prediction -->
+        <div style="background:#eaf4fb;border:2px solid #2980b9;border-radius:14px;padding:18px;text-align:center;position:relative;">
+          <div style="background:#2980b9;color:#fff;font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:12px;display:inline-block;margin-bottom:10px;letter-spacing:.05em;">XGBoost ML MODEL</div>
+          <div style="font-size:2rem;font-weight:900;color:#1a5276;line-height:1;margin-bottom:4px;">
+            {% if ml_cost and ml_cost > 0 %}
+              ₹{{ '{:,.0f}'.format(ml_cost) }}
+            {% else %}
+              N/A
+            {% endif %}
+          </div>
+          {% if ml_cost and ml_cost > 0 %}
+          <div style="font-size:.85rem;color:#2980b9;font-weight:600;">₹{{ '{:.2f}'.format(ml_cost/1e5) }} Lakhs</div>
+          <div style="font-size:.72rem;color:#5d6d7e;margin-top:8px;">500 trees · learned from 4800 rows</div>
+          <div style="font-size:.72rem;color:#5d6d7e;">log1p transform · MAPE 9.07%</div>
+          {% else %}
+          <div style="font-size:.8rem;color:#7f8c8d;margin-top:6px;">ML not available — rule-based used</div>
+          {% endif %}
+          <div style="position:absolute;top:10px;right:12px;font-size:1.2rem;">🤖</div>
+        </div>
+
+        <!-- Rule-Based Prediction -->
+        <div style="background:#eafaf1;border:2px solid #27ae60;border-radius:14px;padding:18px;text-align:center;position:relative;">
+          <div style="background:#27ae60;color:#fff;font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:12px;display:inline-block;margin-bottom:10px;letter-spacing:.05em;">CPWD RULE-BASED</div>
+          <div style="font-size:2rem;font-weight:900;color:#1e8449;line-height:1;margin-bottom:4px;">
+            ₹{{ '{:,.0f}'.format(rule_cost) }}
+          </div>
+          <div style="font-size:.85rem;color:#27ae60;font-weight:600;">₹{{ '{:.2f}'.format(rule_cost/1e5) }} Lakhs</div>
+          <div style="font-size:.72rem;color:#5d6d7e;margin-top:8px;">IS-456 · NBC-2016 · CPWD DSR 2023</div>
+          <div style="font-size:.72rem;color:#5d6d7e;">material + labour + OH + GST</div>
+          <div style="position:absolute;top:10px;right:12px;font-size:1.2rem;">📐</div>
+        </div>
+
+        <!-- Blended Final -->
+        <div style="background:linear-gradient(135deg,#1a3a5c,#2471a3);border:2px solid #1a3a5c;border-radius:14px;padding:18px;text-align:center;position:relative;">
+          <div style="background:#e67e22;color:#fff;font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:12px;display:inline-block;margin-bottom:10px;letter-spacing:.05em;">FINAL (BLENDED)</div>
+          <div style="font-size:2rem;font-weight:900;color:#fff;line-height:1;margin-bottom:4px;">
+            ₹{{ '{:,.0f}'.format(final_cost) }}
+          </div>
+          <div style="font-size:.85rem;color:#aed6f1;font-weight:600;">₹{{ '{:.2f}'.format(final_cost/1e5) }} Lakhs</div>
+          <div style="font-size:.72rem;color:#aed6f1;margin-top:8px;">ML × 0.55 + Rule × 0.45</div>
+          <div style="font-size:.72rem;color:#aed6f1;">best of both worlds</div>
+          <div style="position:absolute;top:10px;right:12px;font-size:1.2rem;">⚖️</div>
+        </div>
+
+      </div>
+
+      <!-- Blend formula row -->
+      {% if ml_cost and ml_cost > 0 %}
+      <div style="background:#f8f9fa;border-radius:10px;padding:14px 18px;font-size:.85rem;color:#2c3e50;">
+        <strong>Blend formula:</strong>
+        &nbsp; ₹{{ '{:,.0f}'.format(ml_cost) }} × 0.55
+        &nbsp;+&nbsp; ₹{{ '{:,.0f}'.format(rule_cost) }} × 0.45
+        &nbsp;=&nbsp;
+        <strong style="color:var(--primary);">₹{{ '{:,.0f}'.format(final_cost) }}</strong>
+        &nbsp;
+        {% set diff = ((final_cost - rule_cost) / rule_cost * 100)|round(1) %}
+        <span style="color:{{ '#27ae60' if diff < 0 else '#e67e22' }};font-weight:600;">
+          (ML adjusted cost by {{ '{:+.1f}'.format(diff) }}% vs rule-based)
+        </span>
+      </div>
+
+      <!-- Visual comparison bar -->
+      <div style="margin-top:14px;">
+        <div style="font-size:.75rem;color:#7f8c8d;margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Visual comparison</div>
+        {% set max_val = [ml_cost, rule_cost, final_cost]|max %}
+        <div style="margin-bottom:8px;display:flex;align-items:center;gap:10px;">
+          <span style="font-size:.78rem;min-width:100px;color:#2980b9;font-weight:600;">ML Model</span>
+          <div style="flex:1;height:12px;background:#ebf5fb;border-radius:6px;overflow:hidden;">
+            <div style="height:100%;width:{{ (ml_cost/max_val*100)|round }}%;background:#2980b9;border-radius:6px;"></div>
+          </div>
+          <span style="font-size:.78rem;min-width:80px;text-align:right;color:#2980b9;font-weight:600;">₹{{ '{:.1f}'.format(ml_cost/1e5) }}L</span>
+        </div>
+        <div style="margin-bottom:8px;display:flex;align-items:center;gap:10px;">
+          <span style="font-size:.78rem;min-width:100px;color:#27ae60;font-weight:600;">Rule-Based</span>
+          <div style="flex:1;height:12px;background:#eafaf1;border-radius:6px;overflow:hidden;">
+            <div style="height:100%;width:{{ (rule_cost/max_val*100)|round }}%;background:#27ae60;border-radius:6px;"></div>
+          </div>
+          <span style="font-size:.78rem;min-width:80px;text-align:right;color:#27ae60;font-weight:600;">₹{{ '{:.1f}'.format(rule_cost/1e5) }}L</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:.78rem;min-width:100px;color:#e67e22;font-weight:600;">Final Blended</span>
+          <div style="flex:1;height:12px;background:#fef9e7;border-radius:6px;overflow:hidden;">
+            <div style="height:100%;width:{{ (final_cost/max_val*100)|round }}%;background:#e67e22;border-radius:6px;"></div>
+          </div>
+          <span style="font-size:.78rem;min-width:80px;text-align:right;color:#e67e22;font-weight:600;">₹{{ '{:.1f}'.format(final_cost/1e5) }}L</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Accuracy note -->
+      <div style="margin-top:14px;padding:10px 14px;background:#fef9e7;border-left:4px solid #e67e22;border-radius:0 8px 8px 0;font-size:.8rem;color:#784212;">
+        <strong>Why blend?</strong> XGBoost learned cost patterns from 4,800 projects (R²=0.978, MAPE=9.07%). Rule-based uses IS-456 quantities × CPWD DSR 2023 rates. Blending ML×0.55 + Rule×0.45 gives more stable estimates than either alone.
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Main Two-Column Layout -->
+  <div class="two-col">
+
+    <!-- Cost Breakdown -->
+    <div class="card">
+      <div class="card-header"><span>💰</span><h3>Cost Breakdown</h3></div>
+      <div class="card-body">
+        <table class="tbl">
+          <tr><th>Category</th><th>Amount (₹)</th></tr>
+          <tr><td>Material Cost</td><td>₹ {{ '{:,.0f}'.format(estimate.material_total) }}</td></tr>
+          <tr><td>Labour Cost</td><td>₹ {{ '{:,.0f}'.format(estimate.labour_total) }}</td></tr>
+          <tr><td>Overhead & Contingency</td><td>₹ {{ '{:,.0f}'.format(estimate.overhead_total) }}</td></tr>
+          {# DEBUG: ml_adj={{ estimate.ml_adjustment }} #}
+          {% set ml_adj = estimate.ml_adjustment if estimate.ml_adjustment is defined else 0 %}
+          {% if ml_adj is not none and ml_adj != 0 %}
+          <tr style="color:{% if ml_adj < 0 %}#27ae60{% else %}#e67e22{% endif %};font-style:italic;">
+            <td>ML Market Adjustment <span style="font-size:.75rem;opacity:.7">(blended prediction)</span></td>
+            <td>₹ {{ '{:+,.0f}'.format(ml_adj) }}</td>
+          </tr>
+          {% endif %}
+          {% if estimate.gst_on_materials %}
+          <tr><td>GST – Materials (18%)</td><td>₹ {{ '{:,.0f}'.format(estimate.gst_on_materials) }}</td></tr>
+          {% endif %}
+          {% if estimate.gst_on_services %}
+          <tr><td>GST – Services (12%)</td><td>₹ {{ '{:,.0f}'.format(estimate.gst_on_services) }}</td></tr>
+          {% endif %}
+          <tr class="total-row"><td>Total (Excl. GST)</td><td>₹ {{ '{:,.0f}'.format(tc) }}</td></tr>
+          {% if twg and twg != tc %}
+          <tr class="grand-row"><td>✅ Total (Incl. GST)</td><td>₹ {{ '{:,.0f}'.format(twg) }}</td></tr>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+
+    <!-- Benchmark -->
+    {% if estimate.benchmark %}
+    {% set b = estimate.benchmark %}
+    <div class="card">
+      <div class="card-header"><span>📈</span><h3>Market Benchmark</h3></div>
+      <div class="card-body">
+        <div style="margin-bottom:12px">
+          <span class="badge badge-blue">{{ b.spec|title }} Grade</span>
+          &nbsp;
+          <span class="badge {{ 'badge-green' if b.variance_pct < 5 else ('badge-yellow' if b.variance_pct < 15 else 'badge-red') }}">
+            {{ b.variance_pct|round(1) }}% vs market
+          </span>
+        </div>
+        <p style="font-size:.9rem;margin-bottom:14px;font-weight:600;">{{ b.rating }}</p>
+        <table class="tbl">
+          <tr><th>Metric</th><th>Value</th></tr>
+          <tr><td>Market Rate (₹/sqft)</td><td>₹ {{ '{:,.0f}'.format(b.benchmark_psf) }}</td></tr>
+          <tr><td>Your Rate (₹/sqft)</td><td>₹ {{ '{:,.0f}'.format(b.your_psf) }}</td></tr>
+          <tr><td>Market Total</td><td>₹ {{ '{:,.0f}'.format(b.benchmark_total) }}</td></tr>
+          <tr><td>Your Total</td><td>₹ {{ '{:,.0f}'.format(tc) }}</td></tr>
+        </table>
+        <div class="bench-bar" style="margin-top:14px;">
+          <span style="font-size:.78rem;min-width:90px">Market</span>
+          <div class="bar"><div class="fill-b" style="width:{{ [100, b.benchmark_psf / ([b.benchmark_psf, b.your_psf]|max) * 100]|min }}%"></div></div>
+        </div>
+        <div class="bench-bar">
+          <span style="font-size:.78rem;min-width:90px">Yours</span>
+          <div class="bar"><div class="fill-y" style="width:{{ [100, b.your_psf / ([b.benchmark_psf, b.your_psf]|max) * 100]|min }}%"></div></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- BOQ with 3 tabs: Rule-Based | ML Model | Blended -->
+  {% set ml_cost   = estimate.ml_predicted_cost %}
+  {% set rule_cost = estimate.rule_based_cost %}
+  {% set boq_total = estimate.boq_rows|sum(attribute='amount') %}
+  {% set ml_ratio  = (ml_cost / rule_cost) if (ml_cost and rule_cost and rule_cost > 0) else 1 %}
+
+  <div class="card">
+    <div class="card-header"><span>📋</span><h3>Bill of Quantities (BOQ)</h3></div>
+    <div class="card-body">
+
+      <!-- Tab buttons -->
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+        <button onclick="switchBOQ('rule')" id="btn-rule"
+          style="padding:8px 18px;border-radius:8px;border:2px solid #27ae60;background:#27ae60;color:#fff;font-weight:700;cursor:pointer;font-size:.85rem;">
+          📐 Rule-Based BOQ
+        </button>
+        {% if ml_cost and ml_cost > 0 %}
+        <button onclick="switchBOQ('ml')" id="btn-ml"
+          style="padding:8px 18px;border-radius:8px;border:2px solid #2980b9;background:#fff;color:#2980b9;font-weight:700;cursor:pointer;font-size:.85rem;">
+          🤖 ML Model BOQ
+        </button>
+        <button onclick="switchBOQ('blend')" id="btn-blend"
+          style="padding:8px 18px;border-radius:8px;border:2px solid #e67e22;background:#fff;color:#e67e22;font-weight:700;cursor:pointer;font-size:.85rem;">
+          ⚖️ Blended BOQ
+        </button>
+        {% endif %}
+      </div>
+
+      <!-- Tab: Rule-Based -->
+      <div id="boq-rule" style="overflow-x:auto;">
+        <div style="background:#eafaf1;border-left:4px solid #27ae60;padding:10px 14px;margin-bottom:12px;border-radius:0 8px 8px 0;font-size:.82rem;color:#1e8449;">
+          <strong>Rule-Based BOQ</strong> — quantities from IS-456 ratios × CPWD DSR 2023 rates. Pure engineering calculation.
+        </div>
+        <table class="tbl">
+          <tr><th>#</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Rate (₹)</th><th>Amount (₹)</th></tr>
+          {% for row in estimate.boq_rows %}
+          <tr>
+            <td>{{ row.sl }}</td>
+            <td>{{ row.description }}</td>
+            <td>{{ row.unit }}</td>
+            <td style="text-align:right">{{ '{:,.2f}'.format(row.quantity) }}</td>
+            <td style="text-align:right">₹ {{ '{:,.2f}'.format(row.rate) }}</td>
+            <td style="text-align:right">₹ {{ '{:,.0f}'.format(row.amount) }}</td>
+          </tr>
+          {% endfor %}
+          <tr class="grand-row">
+            <td colspan="5"><b>GRAND TOTAL (Rule-Based)</b></td>
+            <td style="text-align:right"><b>₹ {{ '{:,.0f}'.format(boq_total) }}</b></td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Tab: ML Model BOQ -->
+      {% if ml_cost and ml_cost > 0 %}
+      <div id="boq-ml" style="display:none;overflow-x:auto;">
+        <div style="background:#eaf4fb;border-left:4px solid #2980b9;padding:10px 14px;margin-bottom:12px;border-radius:0 8px 8px 0;font-size:.82rem;color:#1a5276;">
+          <strong>ML Model BOQ</strong> — same quantities scaled by ML adjustment ratio ({{ '{:.2f}'.format(ml_ratio) }}×).
+          XGBoost predicted ₹{{ '{:.2f}'.format(ml_cost/1e5) }}L vs rule ₹{{ '{:.2f}'.format(rule_cost/1e5) }}L.
+          ML captures complex geometry, market variation, and regional patterns beyond simple thumb rules.
+        </div>
+        <table class="tbl">
+          <tr>
+            <th>#</th><th>Description</th><th>Unit</th><th>Quantity</th>
+            <th>Rate (₹)</th>
+            <th>Rule Amt (₹)</th>
+            <th style="color:#2980b9;">ML Amt (₹)</th>
+            <th style="color:#2980b9;">Diff</th>
+          </tr>
+          {% for row in estimate.boq_rows %}
+          {% set ml_amt = (row.amount * ml_ratio)|round %}
+          {% set diff   = (ml_amt - row.amount)|round %}
+          <tr>
+            <td>{{ row.sl }}</td>
+            <td>{{ row.description }}</td>
+            <td>{{ row.unit }}</td>
+            <td style="text-align:right">{{ '{:,.2f}'.format(row.quantity) }}</td>
+            <td style="text-align:right">₹ {{ '{:,.2f}'.format(row.rate) }}</td>
+            <td style="text-align:right;color:#7f8c8d;">₹ {{ '{:,.0f}'.format(row.amount) }}</td>
+            <td style="text-align:right;color:#1a5276;font-weight:600;">₹ {{ '{:,.0f}'.format(ml_amt) }}</td>
+            <td style="text-align:right;color:{{ '#27ae60' if diff < 0 else '#e67e22' }};font-size:.82rem;">
+              {{ '{:+,.0f}'.format(diff) }}
+            </td>
+          </tr>
+          {% endfor %}
+          <tr class="grand-row" style="background:#eaf4fb;">
+            <td colspan="5"><b>GRAND TOTAL (ML Model)</b></td>
+            <td style="text-align:right;color:#7f8c8d;"><s>₹ {{ '{:,.0f}'.format(boq_total) }}</s></td>
+            <td style="text-align:right;color:#1a5276;font-weight:700;">₹ {{ '{:,.0f}'.format((boq_total * ml_ratio)|round) }}</td>
+            <td style="text-align:right;color:#e67e22;font-size:.82rem;">
+              {{ '{:+,.0f}'.format(((boq_total * ml_ratio) - boq_total)|round) }}
+            </td>
+          </tr>
+        </table>
+        <div style="margin-top:10px;padding:10px 14px;background:#f8f9fa;border-radius:8px;font-size:.8rem;color:#5d6d7e;">
+          <strong>How ML BOQ works:</strong> The ML model predicted ₹{{ '{:.2f}'.format(ml_cost/1e5) }}L
+          which is {{ '{:.1f}'.format((ml_ratio-1)*100) }}% {{ 'higher' if ml_ratio > 1 else 'lower' }}
+          than the rule-based ₹{{ '{:.2f}'.format(rule_cost/1e5) }}L.
+          This adjustment ratio ({{ '{:.4f}'.format(ml_ratio) }}) is applied proportionally across all BOQ line items,
+          reflecting market-learned cost variation from {{ '{:,}'.format(4800) }} training projects.
+        </div>
+      </div>
+
+      <!-- Tab: Blended BOQ -->
+      <div id="boq-blend" style="display:none;overflow-x:auto;">
+        <div style="background:#fef9e7;border-left:4px solid #e67e22;padding:10px 14px;margin-bottom:12px;border-radius:0 8px 8px 0;font-size:.82rem;color:#784212;">
+          <strong>Blended BOQ</strong> — ML × 0.55 + Rule × 0.45 applied per line item. This is the recommended estimate.
+        </div>
+        <table class="tbl">
+          <tr>
+            <th>#</th><th>Description</th><th>Unit</th><th>Quantity</th>
+            <th>Rate (₹)</th>
+            <th>Rule Amt (₹)</th>
+            <th style="color:#e67e22;">Blended Amt (₹)</th>
+          </tr>
+          {% for row in estimate.boq_rows %}
+          {% set ml_amt     = row.amount * ml_ratio %}
+          {% set blend_amt  = (ml_amt * 0.55 + row.amount * 0.45)|round %}
+          <tr>
+            <td>{{ row.sl }}</td>
+            <td>{{ row.description }}</td>
+            <td>{{ row.unit }}</td>
+            <td style="text-align:right">{{ '{:,.2f}'.format(row.quantity) }}</td>
+            <td style="text-align:right">₹ {{ '{:,.2f}'.format(row.rate) }}</td>
+            <td style="text-align:right;color:#7f8c8d;">₹ {{ '{:,.0f}'.format(row.amount) }}</td>
+            <td style="text-align:right;color:#784212;font-weight:600;">₹ {{ '{:,.0f}'.format(blend_amt) }}</td>
+          </tr>
+          {% endfor %}
+          {% set blend_total = ((boq_total * ml_ratio * 0.55) + (boq_total * 0.45))|round %}
+          <tr class="grand-row" style="background:#fef9e7;">
+            <td colspan="5"><b>GRAND TOTAL (Blended)</b></td>
+            <td style="text-align:right;color:#7f8c8d;"><s>₹ {{ '{:,.0f}'.format(boq_total) }}</s></td>
+            <td style="text-align:right;color:#784212;font-weight:700;">₹ {{ '{:,.0f}'.format(blend_total) }}</td>
+          </tr>
+        </table>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+
+  <script>
+  function switchBOQ(tab) {
+    ['rule','ml','blend'].forEach(t => {
+      var el = document.getElementById('boq-'+t);
+      if(el) el.style.display = t===tab ? '' : 'none';
+    });
+    var colors = {rule:'#27ae60', ml:'#2980b9', blend:'#e67e22'};
+    ['rule','ml','blend'].forEach(t => {
+      var btn = document.getElementById('btn-'+t);
+      if(!btn) return;
+      if(t===tab){
+        btn.style.background = colors[t];
+        btn.style.color = '#fff';
+        btn.style.borderColor = colors[t];
+      } else {
+        btn.style.background = '#fff';
+        btn.style.color = colors[t];
+        btn.style.borderColor = colors[t];
+      }
+    });
+  }
+  </script>
+
+  <!-- Material Quantities + MEP -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-header"><span>📦</span><h3>Material Quantities (MTO)</h3></div>
+      <div class="card-body">
+        <table class="tbl">
+          <tr><th>Item</th><th>Quantity</th></tr>
+          {% for k, v in estimate.quantities.items() %}
+          <tr><td>{{ k }}</td><td><b>{{ '{:,.2f}'.format(v) if v is number else v }}</b></td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+    <div>
+      {% if estimate.mep_breakdown %}
+      <div class="card" style="margin-bottom:22px;">
+        <div class="card-header"><span>⚡</span><h3>MEP Services Breakdown</h3></div>
+        <div class="card-body">
+          <table class="tbl">
+            <tr><th>Service</th><th>Amount (₹)</th></tr>
+            {% for k,v in estimate.mep_breakdown.items() %}
+            <tr><td>{{ k }}</td><td>₹ {{ '{:,.0f}'.format(v) }}</td></tr>
+            {% endfor %}
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if estimate.carbon_footprint and estimate.carbon_footprint.total_kg_co2e %}
+      {% set cf = estimate.carbon_footprint %}
+      <div class="card">
+        <div class="card-header"><span>🌱</span><h3>Carbon Footprint</h3></div>
+        <div class="card-body">
+          <div style="text-align:center;margin-bottom:14px;">
+            <div style="font-size:2.2rem;font-weight:800;color:var(--green)">
+              {{ '{:,.0f}'.format(cf.total_kg_co2e) }} <span style="font-size:1rem;font-weight:400">kg CO₂e</span>
+            </div>
+            <div style="font-size:.85rem;color:var(--muted)">
+              ≈ {{ cf.trees_equivalent }} trees to offset (ICE Database v3.0)
+            </div>
+          </div>
+          <table class="tbl">
+            <tr><th>Material</th><th>CO₂e (kg)</th></tr>
+            {% for k,v in cf.breakdown_kg_co2e.items() %}
+            <tr><td>{{ k }}</td><td>{{ '{:,.1f}'.format(v) }}</td></tr>
+            {% endfor %}
+          </table>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Work Phases -->
+  {% if estimate.work_phases %}
+  <div class="card">
+    <div class="card-header"><span>📅</span><h3>Construction Phase Payment Schedule</h3></div>
+    <div class="card-body">
+      {% for p in estimate.work_phases %}
+      <div class="phase-bar">
+        <span class="label">{{ p.phase }}</span>
+        <div class="bar"><div class="fill" style="width:{{ p.pct }}%"></div></div>
+        <span class="pct">{{ p.pct }}%</span>
+        <span style="font-size:.8rem;min-width:120px;text-align:right;">₹ {{ '{:,.0f}'.format(p.amount) }}</span>
+        <span style="font-size:.76rem;color:var(--muted);min-width:110px;text-align:right;">{{ p.timeline }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Value Engineering -->
+  {% if estimate.value_engineering %}
+  <div class="card">
+    <div class="card-header"><span>💡</span><h3>Value Engineering Suggestions</h3></div>
+    <div class="card-body">
+      {% for tip in estimate.value_engineering %}
+      <div class="ve-item">
+        <span class="ve-cat">{{ tip.category }}</span>
+        <div>
+          <div class="ve-text">{{ tip.tip }}</div>
+          {% if tip.saving_pct %}
+          <div class="ve-saving">💰 ~{{ tip.saving_pct }}% saving potential</div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Labour + Overhead -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-header"><span>👷</span><h3>Labour Cost Breakdown</h3></div>
+      <div class="card-body">
+        <table class="tbl">
+          <tr><th>Trade</th><th>Amount (₹)</th></tr>
+          {% for k,v in estimate.labour_costs.items() %}
+          <tr><td>{{ k }}</td><td>₹ {{ '{:,.0f}'.format(v) }}</td></tr>
+          {% endfor %}
+          <tr class="total-row"><td><b>Total Labour</b></td><td><b>₹ {{ '{:,.0f}'.format(estimate.labour_total) }}</b></td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span>⚙️</span><h3>Overhead & Contingency</h3></div>
+      <div class="card-body">
+        <table class="tbl">
+          <tr><th>Item</th><th>Amount (₹)</th></tr>
+          {% for k,v in estimate.overhead.items() %}
+          <tr><td>{{ k }}</td><td>₹ {{ '{:,.0f}'.format(v) }}</td></tr>
+          {% endfor %}
+          <tr class="total-row"><td><b>Total Overhead</b></td><td><b>₹ {{ '{:,.0f}'.format(estimate.overhead_total) }}</b></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div style="background:#fef9e7;border:1px solid #f0c020;border-radius:10px;
+    padding:14px 18px;font-size:.82rem;color:#7d6608;margin-bottom:20px;">
+    ⚠️ <b>Disclaimer:</b> Estimates are based on IS-456:2000, NBC-2016, CPWD DSR 2023 thumb rules and
+    Q4 2024 market rates. Indicative accuracy ±15%. Consult a licensed Civil / Structural Engineer
+    before procurement, tendering, or loan application.
+  </div>
+
+{% else %}
+  <div class="error-box">
+    <div style="font-size:2.5rem;margin-bottom:12px">⚠️</div>
+    <p style="color:#666;margin-bottom:16px">No estimate data available.</p>
+    <a href="/" class="btn btn-primary">← Go Home</a>
+  </div>
+{% endif %}
+</div>
+
+<footer>BUILDX © 2026 · IS-456:2000 · NBC-2016 · CPWD DSR 2023</footer>
+
+<script>
+const ESTIMATE = {{ estimate|tojson if estimate else '{}' }};
+
+function exportToBIM(){
+  fetch('/api/export/bim360',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estimate:ESTIMATE,project_name:ESTIMATE.project_name||'Project'})})
+  .then(r=>r.json()).then(d=>{
+    const a=document.createElement('a');
+    a.href='data:application/json,'+encodeURIComponent(JSON.stringify(d,null,2));
+    a.download='bim360_export.json';a.click();
+  }).catch(e=>alert('Export failed: '+e));
+}
+
+function exportToProcore(){
+  fetch('/api/export/procore',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estimate:ESTIMATE,project_name:ESTIMATE.project_name||'Project'})})
+  .then(r=>r.json()).then(d=>{
+    const a=document.createElement('a');
+    a.href='data:application/json,'+encodeURIComponent(JSON.stringify(d,null,2));
+    a.download='procore_budget.json';a.click();
+  });
+}
+
+function exportRevitCSV(){
+  fetch('/api/export/revit-csv',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estimate:ESTIMATE})})
+  .then(r=>r.text()).then(csv=>{
+    const a=document.createElement('a');
+    a.href='data:text/csv,'+encodeURIComponent(csv);
+    a.download='revit_schedule.csv';a.click();
+  });
+}
+
+function goToBudget(){
+  var name = (ESTIMATE.project_name) || ('Project_' + new Date().toISOString().slice(0,10));
+  var duration = parseInt(prompt('Project duration in months?', '12')) || 12;
+  fetch('/api/budget/create', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ estimate: ESTIMATE, project_name: name, duration_months: duration })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(d.success){ window.location = '/budget-dashboard'; }
+    else { alert('Budget creation failed: ' + d.error); }
+  }).catch(function(e){ alert('Error: ' + e); });
+}
+
+function goToOptimiser(){
+  var cost = ESTIMATE.total_cost || ESTIMATE.blended_cost || 0;
+  window.location = '/budget-optimizer?cost=' + Math.round(cost);
+}
+
+function exportMSProject(){
+  fetch('/api/export/ms-project',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estimate:ESTIMATE,project_name:ESTIMATE.project_name||'Project'})})
+  .then(r=>r.text()).then(xml=>{
+    const a=document.createElement('a');
+    a.href='data:application/xml,'+encodeURIComponent(xml);
+    a.download='project_schedule.xml';a.click();
+  });
+}
+</script>
+</body>
+</html>

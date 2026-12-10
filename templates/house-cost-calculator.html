@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>House Cost Calculator — BUILDX</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --primary:#1a3a5c; --secondary:#2980b9; --accent:#e67e22; --green:#27ae60;
+  --bg:#f0f4f8; --card:#fff; --text:#2c3e50; --muted:#7f8c8d;
+  --border:#dce3ed;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);}
+
+/* ── HEADER / NAV ── */
+header{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;padding:22px 40px;display:flex;align-items:center;gap:16px;}
+header h1{font-size:1.5rem;font-weight:700;}
+header p{font-size:.85rem;opacity:.8;margin-top:2px;}
+nav{background:var(--primary);padding:0 40px;}
+nav a{color:#cde;padding:12px 20px;display:inline-block;text-decoration:none;font-size:.9rem;transition:background .2s;}
+nav a:hover,nav a.active{background:rgba(255,255,255,.15);}
+
+/* ── LAYOUT ── */
+.container{max-width:960px;margin:36px auto;padding:0 20px;}
+
+/* ── CARD ── */
+.card{background:var(--card);border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;margin-bottom:24px;}
+.card-header{background:linear-gradient(90deg,var(--primary),var(--secondary));color:#fff;padding:16px 24px;display:flex;align-items:center;gap:10px;}
+.card-header h3{font-size:1.05rem;font-weight:700;}
+.card-body{padding:28px;}
+
+/* ── FORM ── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+label{font-size:.82rem;font-weight:600;color:var(--primary);text-transform:uppercase;letter-spacing:.4px;}
+input,select{padding:11px 14px;border:2px solid var(--border);border-radius:9px;font-size:.95rem;font-family:inherit;background:#fff;transition:border .15s;}
+input:focus,select:focus{outline:none;border-color:var(--secondary);}
+
+/* ── FLOOR TABS ── */
+.floor-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.floor-tab{padding:7px 16px;border-radius:20px;border:2px solid var(--border);background:#fff;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;color:var(--muted);}
+.floor-tab.active{background:var(--secondary);border-color:var(--secondary);color:#fff;}
+.floor-panel{display:none;}
+.floor-panel.active{display:block;}
+
+/* ── ROOM GRID ── */
+.room-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.room-item{display:flex;flex-direction:column;gap:5px;}
+.room-item label{font-size:.75rem;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0;}
+.room-item input{padding:9px 12px;font-size:.9rem;}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 28px;border:none;border-radius:9px;font-size:.95rem;font-weight:700;cursor:pointer;transition:all .2s;font-family:inherit;}
+.btn-primary{background:linear-gradient(135deg,var(--secondary),var(--primary));color:#fff;}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(41,128,185,.4);}
+.btn-secondary{background:#fff;border:2px solid var(--border);color:var(--text);}
+.btn-secondary:hover{border-color:var(--secondary);color:var(--secondary);}
+.btn-green{background:var(--green);color:#fff;}
+.btn-orange{background:var(--accent);color:#fff;}
+.btn-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:24px;}
+
+/* ── RESULTS ── */
+.results{display:none;}
+
+/* ── METRICS ── */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-bottom:24px;}
+.metric{background:var(--bg);border-radius:12px;padding:18px 16px;text-align:center;border-left:4px solid var(--secondary);}
+.metric.accent{border-left-color:var(--accent);}
+.metric.green{border-left-color:var(--green);}
+.metric.purple{border-left-color:#8b5cf6;}
+.metric .val{font-size:1.45rem;font-weight:800;color:var(--primary);font-family:'DM Mono',monospace;}
+.metric .lbl{font-size:.72rem;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* ── BREAKDOWN TABLE ── */
+table{width:100%;border-collapse:collapse;font-size:.88rem;}
+thead th{background:var(--primary);color:#fff;padding:10px 14px;text-align:left;font-weight:600;}
+tbody tr:nth-child(even){background:#f8fafc;}
+tbody td{padding:9px 14px;border-bottom:1px solid #e8ecf0;}
+tfoot td{background:var(--accent);color:#fff;font-weight:700;padding:10px 14px;}
+
+/* ── TWO-COL SECTION ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;}
+.chart-wrap{position:relative;max-width:320px;margin:0 auto;}
+
+/* ── STAGE CARDS ── */
+.stage-card{border-radius:12px;overflow:hidden;margin-bottom:14px;border:1px solid var(--border);}
+.stage-header{padding:14px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;}
+.stage-header h4{font-weight:700;font-size:1rem;}
+.stage-badge{font-family:'DM Mono',monospace;font-size:.85rem;font-weight:700;}
+.stage-body{padding:0 20px 16px;display:none;}
+.stage-body.open{display:block;}
+.stage-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:.88rem;}
+.stage-item:last-child{border-bottom:none;}
+.stage-pre .stage-header{background:#eff6ff;}
+.stage-pre .stage-badge{color:#2563eb;}
+.stage-con .stage-header{background:#f0fdf4;}
+.stage-con .stage-badge{color:#16a34a;}
+.stage-post .stage-header{background:#faf5ff;}
+.stage-post .stage-badge{color:#7c3aed;}
+
+/* ── AREA TABLES ── */
+.floor-table-wrap{margin-bottom:16px;}
+.floor-table-title{background:#f1f5f9;padding:10px 16px;font-weight:700;font-size:.9rem;border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none;}
+.floor-table-wrap table{border:1px solid var(--border);border-radius:0 0 8px 8px;overflow:hidden;}
+.floor-table-wrap table tbody tr:last-child td{background:#e2e8f0;font-weight:700;}
+
+/* ── MATERIALS GRID ── */
+.mat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.mat-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;}
+.mat-card h5{font-size:.9rem;font-weight:700;margin-bottom:6px;color:var(--primary);}
+.mat-card .qty{font-size:.8rem;color:var(--muted);margin-bottom:4px;}
+.mat-card .cost{font-size:1rem;font-weight:800;color:var(--secondary);font-family:'DM Mono',monospace;}
+.mat-card .breakdown-btn{font-size:.75rem;color:var(--secondary);cursor:pointer;text-decoration:underline;margin-top:6px;display:inline-block;}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:999;}
+.modal-overlay.open{display:flex;}
+.modal-box{background:#fff;border-radius:16px;padding:32px;max-width:520px;width:90%;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+.modal-box h3{font-size:1.15rem;font-weight:700;color:var(--primary);margin-bottom:16px;}
+.modal-close{position:absolute;top:14px;right:16px;font-size:1.4rem;cursor:pointer;color:var(--muted);background:none;border:none;}
+.calc-step{background:#f8fafc;border-radius:8px;padding:14px;margin-bottom:10px;font-size:.85rem;line-height:1.6;}
+.calc-step strong{display:block;margin-bottom:4px;color:var(--primary);}
+
+/* ── SECTION HEADING ── */
+.section-heading{font-size:1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;color:var(--primary);}
+
+/* ── PRINT ── */
+@media print{nav,header,.btn-row,footer{display:none!important;} .results{display:block!important;} .card{box-shadow:none!important;page-break-inside:avoid;}}
+
+/* ── RESPONSIVE ── */
+@media(max-width:640px){
+  .form-grid,.room-grid,.two-col{grid-template-columns:1fr;}
+  header{padding:16px 20px;}
+  nav{padding:0 12px;}
+  .container{padding:0 12px;}
+  .card-body{padding:18px;}
+}
+
+footer{background:var(--primary);color:#aac;text-align:center;padding:18px;font-size:.85rem;margin-top:40px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:2rem">🧮</div>
+  <div><h1>House Cost Calculator</h1><p>Room-by-room estimator with stage timeline &amp; BOQ</p></div>
+</header>
+<nav>
+  <a href="/">🏠 Home</a>
+  <a href="/house-cost-calculator" class="active">🧮 Calculator</a>
+</nav>
+
+<div class="container">
+
+  <!-- ── SECTION 1: PROJECT DETAILS ── -->
+  <div class="card">
+    <div class="card-header"><span>1️⃣</span><h3>Project Details</h3></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Project Name</label>
+          <input type="text" id="project-name" placeholder="e.g. My Dream Home"/>
+        </div>
+        <div class="form-group">
+          <label>Zone / Location</label>
+          <select id="location">
+            <option value="rural">Rural</option>
+            <option value="urban" selected>Urban (Non-Metro)</option>
+            <option value="metro">Metro (Chennai)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Number of Floors</label>
+          <select id="floors" onchange="rebuildFloorTabs()">
+            <option value="1">Ground Only (G)</option>
+            <option value="2" selected>G+1</option>
+            <option value="3">G+2</option>
+            <option value="4">G+3</option>
+            <option value="5">G+4</option>
+            <option value="6">G+5</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Construction Quality</label>
+          <select id="quality">
+            <option value="low">Low / Economy</option>
+            <option value="mid" selected>Mid / Standard</option>
+            <option value="high">High / Premium</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Structural Type</label>
+          <select id="structure">
+            <option value="load_bearing">Load Bearing</option>
+            <option value="rcc" selected>RCC Frame</option>
+            <option value="steel">Steel Frame</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Flooring Type</label>
+          <select id="flooring">
+            <option value="basic">Basic (Cement/Mosaic)</option>
+            <option value="vitrified" selected>Vitrified Tile</option>
+            <option value="marble">Marble / Granite</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 2: ROOMS & SPACES ── -->
+  <div class="card">
+    <div class="card-header"><span>2️⃣</span><h3>Rooms &amp; Spaces (sq.ft per floor)</h3></div>
+    <div class="card-body">
+      <div class="floor-tabs" id="floor-tabs"></div>
+      <div id="floor-panels"></div>
+    </div>
+  </div>
+
+  <!-- ── CALCULATE BUTTON ── -->
+  <div style="text-align:center;margin-bottom:32px;">
+    <button class="btn btn-primary" style="font-size:1.1rem;padding:16px 48px;" onclick="calculate()">
+      💰 Calculate Full Estimate
+    </button>
+  </div>
+
+  <!-- ── RESULTS ── -->
+  <div class="results" id="results">
+
+    <!-- Summary Metrics -->
+    <div class="card">
+      <div class="card-header"><span>📊</span><h3 id="result-heading">Estimation Results</h3></div>
+      <div class="card-body">
+        <div class="metrics-grid" id="result-metrics"></div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" onclick="window.print()">🖨️ Print</button>
+          <button class="btn btn-secondary" onclick="downloadTxt()">📥 Download Report</button>
+          <button class="btn btn-green" onclick="shareWhatsApp()">📲 Share on WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost Breakdown + Pie -->
+    <div class="card">
+      <div class="card-header"><span>📈</span><h3>Cost Breakdown</h3></div>
+      <div class="card-body">
+        <div class="two-col">
+          <div>
+            <table>
+              <thead><tr><th>#</th><th>Item</th><th>Amount (₹)</th><th>%</th></tr></thead>
+              <tbody id="result-table"></tbody>
+              <tfoot id="result-foot"></tfoot>
+            </table>
+            <p style="font-size:.78rem;color:var(--muted);margin-top:10px;">* Indicative estimates. Actual costs may vary ±15–25%.</p>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="costPie" width="300" height="300"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage-wise Timeline -->
+    <div class="card">
+      <div class="card-header"><span>🗓️</span><h3>Stage-wise Timeline &amp; Cost</h3></div>
+      <div class="card-body" id="stages-body"></div>
+    </div>
+
+    <!-- Area Breakdown Tables -->
+    <div class="card">
+      <div class="card-header"><span>📐</span><h3>Total Built-up Area Breakdown</h3></div>
+      <div class="card-body" id="area-tables"></div>
+    </div>
+
+    <!-- Materials BOQ -->
+    <div class="card">
+      <div class="card-header"><span>🧱</span><h3>Materials, Amenities &amp; BOQ</h3></div>
+      <div class="card-body">
+        <div class="mat-grid" id="mat-grid"></div>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+</div><!-- /container -->
+
+<footer>&copy; 2026 BUILDX &nbsp;|&nbsp; Free Civil Engineering &amp; Cost Intelligence</footer>
+
+<!-- Scientific Breakdown Modal -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal-box">
+    <button class="modal-close" onclick="document.getElementById('modal').classList.remove('open')">&times;</button>
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── RATES MATRIX ─────────────────────────────────────────────────────────────
+const BASE_RATES = {
+  rural:  { low: 1249, mid: 1561, high: 2030 },
+  urban:  { low: 1269, mid: 1586, high: 2062 },
+  metro:  { low: 1328, mid: 1660, high: 2158 }
+};
+
+const STRUCT_MULT = { load_bearing: 0.92, rcc: 1.0, steel: 1.12 };
+const FLOOR_MULT  = { basic: 0.90, vitrified: 1.0, marble: 1.18 };
+
+const MAT_RATES = {
+  cement:400, steel:80, bricks:10, sand:40, aggregate:38,
+  tiles:60, paint:28, doors:250, windows:210, kitchen:900,
+  electrical:550, plumbing:75, waterproofing:140
+};
+
+// ── FLOOR TAB BUILDER ─────────────────────────────────────────────────────────
+const FLOOR_LABELS = ['Ground Floor','Floor 1','Floor 2','Floor 3','Floor 4','Floor 5'];
+const FLOOR_IDS    = ['g','f1','f2','f3','f4','f5'];
+const ROOM_FIELDS  = [
+  {id:'living',    label:'Living Room',          def:250},
+  {id:'kitchen',   label:'Kitchen',              def:120},
+  {id:'bed-qty',   label:'Bedrooms (qty)',        def:2,   is_qty:true},
+  {id:'bed-area',  label:'Bedroom (each sq.ft)',  def:150, paired:'bed-qty'},
+  {id:'bath-qty',  label:'Bathrooms (qty)',       def:2,   is_qty:true},
+  {id:'bath-area', label:'Bathroom (each sq.ft)', def:60,  paired:'bath-qty'},
+  {id:'child',     label:"Children's Room",       def:120},
+  {id:'office',    label:'Office Room',           def:100},
+  {id:'study',     label:'Study Room',            def:80},
+  {id:'prayer',    label:'Prayer Room',           def:60},
+  {id:'balcony',   label:'Balcony / Veranda',     def:80},
+  {id:'parking',   label:'Parking / Garage',      def:150},
+  {id:'stair',     label:'Staircase / Lobby',     def:100},
+  {id:'garden',    label:'Garden Area',           def:200},
+];
+
+function rebuildFloorTabs() {
+  const n = parseInt(document.getElementById('floors').value);
+  const tabsEl   = document.getElementById('floor-tabs');
+  const panelsEl = document.getElementById('floor-panels');
+  tabsEl.innerHTML   = '';
+  panelsEl.innerHTML = '';
+
+  for (let i = 0; i < n; i++) {
+    const fid  = FLOOR_IDS[i];
+    const lbl  = FLOOR_LABELS[i];
+    const isActive = i === 0 ? 'active' : '';
+
+    // Tab button
+    tabsEl.innerHTML += `<button class="floor-tab ${isActive}" onclick="switchTab('${fid}',this)">${lbl}</button>`;
+
+    // Panel
+    let fieldsHtml = ROOM_FIELDS.map(f => `
+      <div class="room-item">
+        <label>${f.label}</label>
+        <input type="number" id="${fid}-${f.id}" value="${i === 0 ? f.def : (f.def > 150 ? Math.round(f.def*0.8) : f.def)}" min="0"/>
+      </div>`).join('');
+
+    panelsEl.innerHTML += `
+      <div class="floor-panel ${isActive}" id="panel-${fid}">
+        <div class="room-grid">${fieldsHtml}</div>
+      </div>`;
+  }
+}
+
+function switchTab(fid, btn) {
+  document.querySelectorAll('.floor-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.floor-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + fid).classList.add('active');
+}
+
+// ── FLOOR AREA CALC ──────────────────────────────────────────────────────────
+function getFloorData(fid) {
+  const rooms = [];
+  let total = 0;
+  ROOM_FIELDS.forEach(f => {
+    if (f.paired) return; // skip paired area fields separately
+    const el = document.getElementById(`${fid}-${f.id}`);
+    if (!el) return;
+    const v = parseFloat(el.value) || 0;
+
+    if (f.is_qty) {
+      // paired: e.g. bed-qty × bed-area
+      const areaFid = f.id.replace('-qty', '-area');
+      const aEl = document.getElementById(`${fid}-${areaFid}`);
+      const a = aEl ? (parseFloat(aEl.value) || 0) : 0;
+      const area = v * a;
+      const name = f.label.replace(' (qty)', 's');
+      rooms.push({ name, qty: v, area });
+      total += area;
+    } else {
+      rooms.push({ name: f.label, qty: 1, area: v });
+      total += v;
+    }
+  });
+  return { rooms, total };
+}
+
+// ── MAIN CALCULATE ───────────────────────────────────────────────────────────
+let costChart = null;
+
+function calculate() {
+  const projectName = document.getElementById('project-name').value || 'Your Home';
+  const location    = document.getElementById('location').value;
+  const quality     = document.getElementById('quality').value;
+  const structure   = document.getElementById('structure').value;
+  const flooring    = document.getElementById('flooring').value;
+  const numFloors   = parseInt(document.getElementById('floors').value);
+
+  const baseRate = BASE_RATES[location][quality];
+  const structMult = STRUCT_MULT[structure];
+  const floorMult  = FLOOR_MULT[flooring];
+  const ratePerSqft = baseRate * structMult * floorMult;
+
+  // Collect all floor areas
+  let totalArea = 0;
+  const floorData = [];
+  for (let i = 0; i < numFloors; i++) {
+    const fd = getFloorData(FLOOR_IDS[i]);
+    floorData.push({ label: FLOOR_LABELS[i], ...fd });
+    totalArea += fd.total;
+  }
+  if (totalArea === 0) totalArea = 1200;
+
+  const totalCost  = Math.round(totalArea * ratePerSqft);
+  const timelineDays = Math.round(150 + totalArea * 0.07 + numFloors * 20);
+  const perSqft    = Math.round(totalCost / totalArea);
+  const carpetArea = Math.round(totalArea * 0.70);
+
+  // ── METRICS ──────────────────────────────────────────────────────────────
+  document.getElementById('result-heading').textContent = `Estimation for ${projectName}`;
+  document.getElementById('result-metrics').innerHTML = [
+    { lbl:'Total Cost',       val: fmt(totalCost),                  cls:'accent'  },
+    { lbl:'Built-up Area',    val: totalArea.toLocaleString('en-IN') + ' sq.ft', cls:'' },
+    { lbl:'Carpet Area',      val: carpetArea.toLocaleString('en-IN') + ' sq.ft', cls:'green' },
+    { lbl:'Cost / sq.ft',     val: fmt(perSqft),                    cls:''        },
+    { lbl:'Est. Timeline',    val: timelineDays + ' Days',           cls:'purple'  },
+  ].map(m => `<div class="metric ${m.cls}"><div class="val">${m.val}</div><div class="lbl">${m.lbl}</div></div>`).join('');
+
+  // ── COST BREAKDOWN TABLE ─────────────────────────────────────────────────
+  const mat   = Math.round(totalCost * 0.348);
+  const lab   = Math.round(totalCost * 0.282);
+  const amen  = Math.round(totalCost * 0.262);
+  const other = totalCost - mat - lab - amen;
+
+  const items = [
+    ['Material Cost',        mat ],
+    ['Labour Cost',          lab ],
+    ['Amenities & Interiors',amen],
+    ['Overhead & Contingency',other],
+  ];
+
+  document.getElementById('result-table').innerHTML = items.map(([n,v],i) =>
+    `<tr><td>${i+1}</td><td>${n}</td><td><strong>${fmt(v)}</strong></td><td>${(v/totalCost*100).toFixed(1)}%</td></tr>`
+  ).join('');
+  document.getElementById('result-foot').innerHTML =
+    `<tr><td colspan="2">GRAND TOTAL</td><td colspan="2">${fmt(totalCost)}</td></tr>`;
+
+  // ── PIE CHART ────────────────────────────────────────────────────────────
+  if (costChart) costChart.destroy();
+  costChart = new Chart(document.getElementById('costPie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Materials','Labour','Amenities','Overhead'],
+      datasets: [{ data: [mat,lab,amen,other], backgroundColor: ['#2980b9','#27ae60','#8b5cf6','#e67e22'], borderWidth:2 }]
+    },
+    options: { cutout:'70%', plugins:{ legend:{ position:'bottom', labels:{ font:{ size:12 }, padding:14 } } } }
+  });
+
+  // ── STAGE-WISE TIMELINE ──────────────────────────────────────────────────
+  const preDays  = Math.round(timelineDays * 0.12);
+  const conDays  = Math.round(timelineDays * 0.72);
+  const postDays = timelineDays - preDays - conDays;
+
+  const preCost  = Math.round(totalCost * 0.06);
+  const conCost  = Math.round(totalCost * 0.74);
+  const postCost = totalCost - preCost - conCost;
+
+  const approvalD   = Math.round(preDays * 0.7);
+  const excavD      = preDays - approvalD;
+  const approvalC   = Math.round(preCost * 0.65);
+  const excavC      = preCost - approvalC;
+
+  const conItems = [
+    ['Foundation',  0.15], ['RCC Work',   0.12], ['Slab',      0.14],
+    ['Brickwork',   0.12], ['Flooring',   0.10], ['Electrical',0.09],
+    ['Plumbing',    0.08], ['Doors & Windows',0.10], ['Misc',   0.10],
+  ];
+  let conCheck = 0;
+  const conRows = conItems.map(([n,r]) => {
+    const c = Math.round(conCost * r);
+    conCheck += c;
+    return [n, c];
+  });
+  // fix rounding
+  const diff = conCost - conCheck;
+  if (conRows.length) conRows[conRows.length-1][1] += diff;
+
+  const intC  = Math.round(postCost * 0.65);
+  const finC  = postCost - intC;
+
+  function stageHtml(cls, icon, title, days, cost, rows) {
+    return `
+    <div class="stage-card ${cls}">
+      <div class="stage-header" onclick="toggleStage(this)">
+        <h4>${icon} ${title}</h4>
+        <span class="stage-badge">${days} Days &nbsp;·&nbsp; ${fmt(cost)}</span>
+      </div>
+      <div class="stage-body">
+        ${rows.map(([n,c]) => `<div class="stage-item"><span>${n}</span><span>${fmt(c)}</span></div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('stages-body').innerHTML =
+    stageHtml('stage-pre','🔵','Pre-Construction', preDays, preCost,
+      [[`Approvals (${approvalD} days)`, approvalC],[`Excavation (${excavD} days)`, excavC]]) +
+    stageHtml('stage-con','🟢','Construction', conDays, conCost, conRows) +
+    stageHtml('stage-post','🟣','Post-Construction', postDays, postCost,
+      [[`Interior Work`, intC],[`Finishing`, finC]]);
+
+  // Open first stage by default
+  document.querySelector('.stage-body') && document.querySelector('.stage-body').classList.add('open');
+
+  // ── AREA BREAKDOWN TABLES ────────────────────────────────────────────────
+  let areaHtml = '';
+  floorData.forEach(fd => {
+    const rows = fd.rooms.filter(r => r.area > 0).map(r =>
+      `<tr><td>${r.name}</td><td>${r.qty}</td><td>${Math.round(r.area)} sq.ft</td></tr>`
+    ).join('');
+    areaHtml += `
+      <div class="floor-table-wrap">
+        <div class="floor-table-title">${fd.label}</div>
+        <table>
+          <thead><tr><th>Space</th><th>Qty</th><th>Area</th></tr></thead>
+          <tbody>
+            ${rows}
+            <tr><td>Floor Total</td><td></td><td>${Math.round(fd.total)} sq.ft</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+  });
+  document.getElementById('area-tables').innerHTML = areaHtml;
+
+  // ── MATERIALS BOQ ────────────────────────────────────────────────────────
+  const cementBags = Math.round(totalArea * 0.375);
+  const steelKg    = Math.round(totalArea * 2.9);
+  const bricksNos  = Math.round(totalArea * 15.8);
+  const sandCft    = Math.round(totalArea * 1.66);
+  const aggCft     = Math.round(totalArea * 1.58);
+  const doorsN     = Math.round(totalArea / 80);
+  const windowsN   = Math.round(totalArea / 90);
+  const kitchenN   = Math.max(1, Math.round(totalArea / 600));
+
+  const mats = [
+    { name:'Cement',      qty:`${cementBags} bags`,   total: cementBags * MAT_RATES.cement,   key:'Cement' },
+    { name:'Steel',       qty:`${steelKg} kg`,         total: steelKg    * MAT_RATES.steel,    key:'Steel'  },
+    { name:'Bricks',      qty:`${bricksNos} pcs`,      total: bricksNos  * MAT_RATES.bricks,   key:'Bricks' },
+    { name:'Sand',        qty:`${sandCft} cu.ft`,      total: sandCft    * MAT_RATES.sand,     key:'Sand'   },
+    { name:'Aggregate',   qty:`${aggCft} cu.ft`,       total: aggCft     * MAT_RATES.aggregate,key:'Aggregate'},
+    { name:'Flooring',    qty:`${totalArea} sq.ft`,    total: totalArea  * MAT_RATES.tiles,    key:'Flooring'},
+    { name:'Paint',       qty:`${totalArea*5} sq.ft`,  total: totalArea*5* MAT_RATES.paint,    key:'Paint'  },
+    { name:'Doors',       qty:`${doorsN} nos`,         total: doorsN     * MAT_RATES.doors*1000,key:'Doors' },
+    { name:'Windows',     qty:`${windowsN} nos`,       total: windowsN   * MAT_RATES.windows*1000,key:'Windows'},
+    { name:'Kitchen',     qty:`${kitchenN} set`,       total: kitchenN   * MAT_RATES.kitchen*1000,key:'Kitchen'},
+    { name:'Electrical',  qty:`${totalArea} sq.ft`,    total: totalArea  * MAT_RATES.electrical/10, key:'Electrical'},
+    { name:'Plumbing',    qty:`${totalArea} sq.ft`,    total: totalArea  * MAT_RATES.plumbing/10, key:'Plumbing'},
+  ];
+
+  // Store for modal use
+  window._matData = { mats, totalArea };
+
+  document.getElementById('mat-grid').innerHTML = mats.map(m => `
+    <div class="mat-card">
+      <h5>${m.name}</h5>
+      <div class="qty">Qty: ${m.qty}</div>
+      <div class="cost">${fmt(m.total)}</div>
+      <span class="breakdown-btn" onclick="openModal('${m.key}')">📐 How calculated?</span>
+    </div>`).join('');
+
+  // Show results
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior:'smooth' });
+}
+
+// ── STAGE TOGGLE ─────────────────────────────────────────────────────────────
+function toggleStage(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+function openModal(key) {
+  const { totalArea } = window._matData || { totalArea: 1200 };
+  const M = MAT_RATES;
+  const calcs = {
+    Cement:     { factor:'0.375 bags/sq.ft', rate:`₹${M.cement}/bag`,      qty:Math.round(totalArea*0.375)+' bags',   cost:Math.round(totalArea*0.375*M.cement) },
+    Steel:      { factor:'2.9 kg/sq.ft (RCC thumb rule)',rate:`₹${M.steel}/kg`,qty:Math.round(totalArea*2.9)+' kg',   cost:Math.round(totalArea*2.9*M.steel) },
+    Bricks:     { factor:'15.8 pcs/sq.ft',  rate:`₹${M.bricks}/pc`,        qty:Math.round(totalArea*15.8)+' pcs',    cost:Math.round(totalArea*15.8*M.bricks) },
+    Sand:       { factor:'1.66 cu.ft/sq.ft',rate:`₹${M.sand}/cu.ft`,        qty:Math.round(totalArea*1.66)+' cu.ft',  cost:Math.round(totalArea*1.66*M.sand) },
+    Aggregate:  { factor:'1.58 cu.ft/sq.ft',rate:`₹${M.aggregate}/cu.ft`,   qty:Math.round(totalArea*1.58)+' cu.ft',  cost:Math.round(totalArea*1.58*M.aggregate) },
+    Flooring:   { factor:'1 sq.ft tiles per sq.ft floor',rate:`₹${M.tiles}/sq.ft`,qty:totalArea+' sq.ft', cost:totalArea*M.tiles },
+    Paint:      { factor:'5 sq.ft painted per sq.ft built (walls+ceiling)',rate:`₹${M.paint}/sq.ft`,qty:(totalArea*5)+' sq.ft',cost:totalArea*5*M.paint },
+    Doors:      { factor:'1 door per 80 sq.ft',rate:`₹${M.doors*1000}/door`,qty:Math.round(totalArea/80)+' doors', cost:Math.round(totalArea/80)*M.doors*1000 },
+    Windows:    { factor:'1 window per 90 sq.ft',rate:`₹${M.windows*1000}/window`,qty:Math.round(totalArea/90)+' windows',cost:Math.round(totalArea/90)*M.windows*1000 },
+    Kitchen:    { factor:'1 modular kitchen per 600 sq.ft',rate:`₹${M.kitchen*1000}/set`,qty:Math.max(1,Math.round(totalArea/600))+' set',cost:Math.max(1,Math.round(totalArea/600))*M.kitchen*1000 },
+    Electrical: { factor:'₹550 per 10 sq.ft',rate:'₹55/sq.ft',qty:totalArea+' sq.ft',cost:Math.round(totalArea*M.electrical/10) },
+    Plumbing:   { factor:'₹75 per 10 sq.ft',rate:'₹7.5/sq.ft',qty:totalArea+' sq.ft',cost:Math.round(totalArea*M.plumbing/10) },
+  };
+  const c = calcs[key] || {};
+  document.getElementById('modal-title').textContent = key + ' — Engineering Breakdown';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="calc-step"><strong>Step 1: Consumption Factor</strong>${c.factor}<br>Built-up Area = ${totalArea.toLocaleString('en-IN')} sq.ft</div>
+    <div class="calc-step"><strong>Step 2: Quantity</strong>Area × Factor = <strong>${c.qty}</strong></div>
+    <div class="calc-step"><strong>Step 3: Cost</strong>Market Rate = ${c.rate}<br>Qty × Rate = <strong>${fmt(c.cost)}</strong></div>
+    <p style="font-size:.78rem;color:var(--muted);margin-top:12px;">Based on PWD / CPWD thumb rules and Tamil Nadu 2026 market rates.</p>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(e) {
+  if (e.target === document.getElementById('modal')) document.getElementById('modal').classList.remove('open');
+}
+
+// ── UTILITIES ────────────────────────────────────────────────────────────────
+function fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+function downloadTxt() {
+  const name = document.getElementById('project-name').value || 'Your Home';
+  const total = document.getElementById('result-metrics')?.querySelector('.accent .val')?.textContent || '';
+  const area  = document.getElementById('result-metrics')?.querySelectorAll('.val')?.[1]?.textContent || '';
+  const blob  = new Blob([`ConstructAI Pro — Cost Report\n${name}\n${'─'.repeat(40)}\nTotal Cost: ${total}\nBuilt-up Area: ${area}\nGenerated: ${new Date().toLocaleString()}\n`], {type:'text/plain'});
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'construction_estimate.txt' });
+  a.click();
+}
+
+function shareWhatsApp() {
+  const name  = document.getElementById('project-name').value || 'My Home';
+  const total = document.getElementById('result-metrics')?.querySelector('.accent .val')?.textContent || '';
+  const area  = document.getElementById('result-metrics')?.querySelectorAll('.val')?.[1]?.textContent || '';
+  window.open(`https://wa.me/?text=${encodeURIComponent(`ConstructAI Pro Estimate\nProject: ${name}\nTotal Cost: ${total}\nArea: ${area}\nGenerated via ConstructAI Pro`)}`, '_blank');
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+rebuildFloorTabs();
+</script>
+</body>
+</html>

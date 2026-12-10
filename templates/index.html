@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="color-scheme" content="light dark"/>
+<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)"/>
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)"/>
+<title>BUILDX — Free Open Civil Engineering Suite</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/suite.css') }}?v=20261210h"/>
+</head>
+<body data-initial-tab="{{ initial_tab|default('estimation') }}">
+{% macro firebase_auth_widget(prefix) %}
+<div id="fb-auth-widget-{{ prefix }}" data-fb-prefix="{{ prefix }}">
+  <div id="fb-{{ prefix }}-status" class="alert alert-info" role="status" aria-live="polite" style="font-size:0.82rem;margin-bottom:12px">
+    Connecting to Firebase Auth (<code>buildx-32ba8</code>)…
+  </div>
+
+  <!-- Signed-Out Multi-Provider Auth UI -->
+  <div id="fb-{{ prefix }}-logged-out">
+    <div class="subtool-bar" role="group" aria-label="Sign In or Create Account Mode" style="margin-bottom:12px;padding:6px">
+      <button type="button" class="subtool-btn active" aria-pressed="true" data-fb-mode="login" style="flex:1">Sign In</button>
+      <button type="button" class="subtool-btn" aria-pressed="false" data-fb-mode="signup" style="flex:1">Create Account</button>
+    </div>
+
+    <div class="auth-provider-grid">
+      <button type="button" class="auth-oauth-btn auth-oauth-google" data-fb-google>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
+          <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.6 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/>
+          <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+          <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C41 35.4 44 30.1 44 24c0-1.3-.1-2.7-.4-3.9z"/>
+        </svg>
+        <span>Google</span>
+      </button>
+      <button type="button" class="auth-oauth-btn auth-oauth-apple" data-fb-apple>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.08M12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25"/>
+        </svg>
+        <span>Apple</span>
+      </button>
+    </div>
+
+    <div class="auth-divider">or continue with</div>
+
+    <div class="subtool-bar" role="group" aria-label="Sign-In Method" style="margin-bottom:12px;padding:5px">
+      <button type="button" class="subtool-btn active" aria-pressed="true" data-fb-channel="email" style="flex:1;font-size:0.8rem">✉️ Email / Password</button>
+      <button type="button" class="subtool-btn" aria-pressed="false" data-fb-channel="phone" style="flex:1;font-size:0.8rem">📱 Phone OTP (SMS)</button>
+    </div>
+
+    <!-- Email & Password Form -->
+    <form id="fb-{{ prefix }}-email-form" data-fb-email-form style="display:flex;flex-direction:column;gap:10px">
+      <input type="hidden" id="fb-{{ prefix }}-mode-val" value="login"/>
+      <div class="form-group" id="fb-{{ prefix }}-name-wrap" hidden>
+        <label for="fb-{{ prefix }}-name">Full Name</label>
+        <input type="text" id="fb-{{ prefix }}-name" autocomplete="name" placeholder="Er. Ananya Verma"/>
+      </div>
+      <div class="form-group">
+        <label for="fb-{{ prefix }}-email">Email Address</label>
+        <input type="email" id="fb-{{ prefix }}-email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="engineer@domain.com"/>
+      </div>
+      <div class="form-group">
+        <label for="fb-{{ prefix }}-password">Password <span class="hint">(min 6 characters)</span></label>
+        <div class="pw-wrap">
+          <input type="password" id="fb-{{ prefix }}-password" autocomplete="current-password" minlength="6" required/>
+          <button type="button" class="pw-toggle" data-fb-pw-toggle aria-pressed="false" aria-label="Show password">👁️</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="submit" id="fb-{{ prefix }}-email-submit" class="btn btn-success btn-sm" style="flex:1">🔓 Sign In with Email</button>
+        <button type="button" id="fb-{{ prefix }}-reset-btn" class="btn btn-outline btn-sm">Reset Password</button>
+      </div>
+    </form>
+
+    <!-- Phone Number + SMS OTP Verification Form -->
+    <div id="fb-{{ prefix }}-phone-wrap" hidden>
+      <form id="fb-{{ prefix }}-phone-form" data-fb-phone-form style="display:flex;flex-direction:column;gap:10px">
+        <div class="form-group">
+          <label for="fb-{{ prefix }}-phone">Mobile Number (include Country Code)</label>
+          <span id="fb-{{ prefix }}-phone-hint" class="hint">Format: E.164 e.g. +919876543210 or +16505550101</span>
+          <input type="tel" id="fb-{{ prefix }}-phone" autocomplete="tel" inputmode="tel" aria-describedby="fb-{{ prefix }}-phone-hint" required placeholder="+919876543210"/>
+        </div>
+        <div id="fb-recaptcha-{{ prefix }}" style="margin-block:2px"></div>
+        <button type="submit" id="fb-{{ prefix }}-send-otp-btn" class="btn btn-primary btn-sm">📲 Send 6-Digit SMS Code</button>
+      </form>
+
+      <form id="fb-{{ prefix }}-otp-form" data-fb-otp-form hidden style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <div class="form-group">
+          <label for="fb-{{ prefix }}-otp">Verification Code</label>
+          <span id="fb-{{ prefix }}-otp-hint" class="hint">Enter the 6-digit SMS code sent to your phone.</span>
+          <input type="text" id="fb-{{ prefix }}-otp" class="otp-code-input" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" aria-describedby="fb-{{ prefix }}-otp-hint" required/>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-success btn-sm" style="flex:1">✅ Verify &amp; Sign In</button>
+          <button type="button" class="btn btn-outline btn-sm" data-fb-change-phone>Change Number</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Signed-In Profile View -->
+  <div id="fb-{{ prefix }}-logged-in" hidden>
+    <div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px">
+      <div id="fb-{{ prefix }}-avatar" style="width:44px;height:44px;border-radius:50%;background:var(--secondary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.05rem">B</div>
+      <div style="flex:1;min-width:0">
+        <div id="fb-{{ prefix }}-user-name" style="font-weight:800;font-size:0.95rem">Engineer</div>
+        <div id="fb-{{ prefix }}-user-contact" style="font-size:0.78rem;color:var(--muted);word-break:break-all">—</div>
+        <div style="font-size:0.7rem;color:var(--muted)">UID: <code id="fb-{{ prefix }}-user-uid">—</code></div>
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label for="fb-{{ prefix }}-role">Engineering Discipline (Firestore Profile)</label>
+      <select id="fb-{{ prefix }}-role" data-fb-role-select>
+        <option value="Civil Engineer">Civil Engineer</option>
+        <option value="Student">Civil Engineering Student</option>
+        <option value="Site Engineer">Site Engineer</option>
+        <option value="Structural Engineer">Structural Engineer</option>
+        <option value="Quantity Surveyor">Quantity Surveyor</option>
+        <option value="Planning Engineer">Planning Engineer</option>
+        <option value="Architect">Architect / Designer</option>
+        <option value="Contractor">Contractor / Consultant</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <button type="button" class="btn btn-outline btn-sm" data-fb-save-profile style="flex:1">💾 Save Profile</button>
+      <button type="button" class="btn btn-sm" data-fb-logout style="background:#fee2e2;color:#991b1b">Sign Out</button>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-open-cloud-history="chats" style="width:100%">☁️ My Saved Chats, Uploads &amp; History</button>
+  </div>
+</div>
+{% endmacro %}
+{% if not server_build %}
+<div style="background:#dc2626;color:#fff;padding:12px 20px;font-weight:700;text-align:center;font-size:0.9rem">
+  ⚠️ You are viewing an older server process on this port (missing AI &amp; FEA routes). Please open the active server URL (e.g. http://127.0.0.1:5003).
+</div>
+{% endif %}
+
+<header class="suite-header">
+  <div class="brand-wrap">
+    <div class="brand-logo" aria-hidden="true">📐</div>
+    <div class="brand-copy">
+      <h1>
+        BUILDX
+        <span class="free-pill">Open · Free</span>
+      </h1>
+      <p>Civil Studio · 2D CAD · 3D BIM · STAAD FEA · BOQ · CPM · Site &amp; Survey</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="meta-chip desktop-only">IS-456 · CPWD DSR</span>
+    <button type="button" id="open-cloud-history-btn" class="meta-chip" data-open-cloud-history="chats" aria-label="Open Firebase Cloud History and Uploads">☁️ Cloud History</button>
+    <button type="button" id="header-about-btn" class="meta-chip" onclick="window.selectSuiteTab?.('tab-about')">ℹ️ About</button>
+    <button type="button" id="layout-mode-btn" class="meta-chip meta-chip-accent" aria-pressed="true" aria-label="Toggle between Tabs and Vertical Scroll All modules view">📜 Scroll All ✓</button>
+    <button type="button" id="theme-toggle-btn" class="meta-chip" aria-label="Toggle light or dark theme">🌙 Dark</button>
+    <button type="button" id="auth-open-btn" class="meta-chip meta-chip-accent">{% if current_user %}👤 {{ current_user.name }}{% else %}👤 Sign In{% endif %}</button>
+    <button type="button" id="mobile-modules-btn" class="meta-chip mobile-only-chip" popovertarget="mobile-modules-popover" popovertargetaction="toggle" aria-controls="mobile-modules-popover" aria-label="All engineering modules">☰ Modules</button>
+    <a class="meta-chip desktop-only" href="/health" target="_blank" rel="noopener">Status OK</a>
+  </div>
+</header>
+
+<div id="mobile-modules-popover" class="mobile-modules-popover" popover="auto" aria-label="All Engineering Modules">
+  <div class="mobile-popover-head">
+    <span>BUILDX Modules</span>
+    <button type="button" class="dialog-close" popovertarget="mobile-modules-popover" popovertargetaction="hide" aria-label="Close modules menu">×</button>
+  </div>
+  <div class="mobile-modules-grid">
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-estimation">📊 Estimation &amp; BOQ</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-drawing">📐 2D CAD Drawing</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-modeling">🏗️ 3D BIM &amp; IFC</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-structural">🔬 STAAD / ETABS FEA</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-planning">📅 CPM Planning</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-site">👷 Site Ops &amp; QA</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-survey">🧭 Surveying</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-specialized">🛣️ Geo / Water / Roads</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-indian-codes">🇮🇳 Indian Codes &amp; DSR</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-ai">🤖 AI Copilot</button>
+    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-about">ℹ️ About &amp; Firebase</button>
+  </div>
+</div>
+
+<div class="workspace-bar" aria-label="Project Workspace">
+  <div class="workspace-group">
+    <label for="ws-project-select">Project</label>
+    <select id="ws-project-select"><option value="">— Unsaved Workspace —</option></select>
+    <input type="text" id="ws-project-name" value="Residential Civil Project" aria-label="Active Project Name"/>
+    <div class="workspace-actions">
+      <button type="button" id="ws-save-btn" class="btn btn-success btn-sm">💾 Save</button>
+      <button type="button" id="ws-new-btn" class="btn btn-outline btn-sm">📄 New</button>
+      <button type="button" id="ws-del-btn" class="btn btn-danger-soft btn-sm">🗑️ Delete</button>
+    </div>
+  </div>
+  <div id="ws-status" style="font-weight:600"></div>
+</div>
+
+<div class="suite-tabs-bar">
+  <div id="suite-tablist" class="suite-tablist" role="tablist" aria-label="Civil Engineering Suite Modules">
+    <button type="button" role="tab" id="tab-estimation" class="suite-tab {% if (initial_tab|default('estimation')) != 'about' %}active{% endif %}" aria-selected="{{ 'true' if (initial_tab|default('estimation')) != 'about' else 'false' }}" data-hash="estimation">
+      <span aria-hidden="true">📊</span>
+      <span>Estimation</span>
+      <span class="tab-tag">BOQ · ML · Cost</span>
+    </button>
+    <button type="button" role="tab" id="tab-drawing" class="suite-tab" aria-selected="false" data-hash="drawing">
+      <span aria-hidden="true">📐</span>
+      <span>Drawing</span>
+      <span class="tab-tag">2D CAD</span>
+    </button>
+    <button type="button" role="tab" id="tab-modeling" class="suite-tab" aria-selected="false" data-hash="modeling">
+      <span aria-hidden="true">🏗️</span>
+      <span>Modeling</span>
+      <span class="tab-tag">3D BIM · IS-456</span>
+    </button>
+    <button type="button" role="tab" id="tab-structural" class="suite-tab" aria-selected="false" data-hash="structural">
+      <span aria-hidden="true">🔬</span>
+      <span>Structural Analysis</span>
+      <span class="tab-tag">STAAD · ETABS</span>
+    </button>
+    <button type="button" role="tab" id="tab-planning" class="suite-tab" aria-selected="false" data-hash="planning">
+      <span aria-hidden="true">📅</span>
+      <span>Planning</span>
+      <span class="tab-tag">Gantt · Asta</span>
+    </button>
+    <button type="button" role="tab" id="tab-site" class="suite-tab" aria-selected="false" data-hash="site">
+      <span aria-hidden="true">👷</span>
+      <span>Site Ops</span>
+      <span class="tab-tag">DPR · RFI · NCR</span>
+    </button>
+    <button type="button" role="tab" id="tab-survey" class="suite-tab" aria-selected="false" data-hash="survey">
+      <span aria-hidden="true">🧭</span>
+      <span>Surveying</span>
+      <span class="tab-tag">Traverse · RL · Cut/Fill</span>
+    </button>
+    <button type="button" role="tab" id="tab-specialized" class="suite-tab" aria-selected="false" data-hash="specialized">
+      <span aria-hidden="true">🛣️</span>
+      <span>Specialized</span>
+      <span class="tab-tag">Geo · Water · Roads</span>
+    </button>
+    <button type="button" role="tab" id="tab-indian-codes" class="suite-tab" aria-selected="false" data-hash="indian-codes">
+      <span aria-hidden="true">🇮🇳</span>
+      <span>Indian Codes &amp; DSR</span>
+      <span class="tab-tag">CPWD · GST · RERA</span>
+    </button>
+    <button type="button" role="tab" id="tab-ai" class="suite-tab" aria-selected="false" data-hash="ai">
+      <span aria-hidden="true">🤖</span>
+      <span>AI Assistant</span>
+      <span class="tab-tag">Gemini · 5 Keys</span>
+    </button>
+    <button type="button" role="tab" id="tab-about" class="suite-tab {% if (initial_tab|default('estimation')) == 'about' %}active{% endif %}" aria-selected="{{ 'true' if (initial_tab|default('estimation')) == 'about' else 'false' }}" data-hash="about">
+      <span aria-hidden="true">ℹ️</span>
+      <span>About &amp; Feedback</span>
+      <span class="tab-tag">BUILDX · Firebase</span>
+    </button>
+  </div>
+</div>
+
+<main class="suite-main">
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 1: ESTIMATION (All existing BUILDX estimation features unified here)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-estimation" class="suite-panel" role="tabpanel" aria-labelledby="tab-estimation" {% if (initial_tab|default('estimation')) == 'about' %}hidden{% else %}tabindex="0"{% endif %}>
+    <div class="panel-inner">
+
+      <div class="est-hero">
+        <div>
+          <h2>Cost Estimation, BOQ, Budget &amp; Carbon Suite</h2>
+          <p>Every estimation tool in one place: AutoCAD DXF parsing with ML+IS-456 cost blending, instant no-DXF quick estimates, house cost calculator, live market rate manager, budget optimiser, and BIM/Procore/MS-Project exports.</p>
+          <div class="badge-row">
+            <span class="hero-badge">IS-456:2000</span>
+            <span class="hero-badge">NBC-2016</span>
+            <span class="hero-badge">CPWD DSR 2023</span>
+            <span class="hero-badge">ICE v3.0 Carbon</span>
+            <span class="hero-badge">GST 18% / 12%</span>
+            <span class="hero-badge">PDF &amp; 5-Sheet Excel</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Estimation Sub-Tools Bar -->
+      <div class="subtool-bar" role="group" aria-label="Estimation Tools">
+        <button type="button" class="subtool-btn active" aria-pressed="true" data-est-sub="dxf">📁 DXF Full Estimation</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-est-sub="quick">⚡ Quick Estimate (No DXF)</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-est-sub="carbon">🌱 Carbon &amp; Value Engineering</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-est-sub="budget">💰 Budget &amp; Cost Optimiser</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-est-sub="tools">🧮 Calculator, Rates &amp; ML</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-est-sub="integrations">🔗 Integrations &amp; REST API</button>
+      </div>
+
+      <!-- Subview 1: DXF Estimation -->
+      <div class="subview" data-est-view="dxf">
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📤</span> Upload AutoCAD DXF Plan — Full BOQ &amp; Cost Estimation</h3>
+          </div>
+          <div class="card-body">
+            <form action="/view-dxf" method="POST" enctype="multipart/form-data" id="upload-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="project_name">Project Name</label>
+                  <input type="text" name="project_name" id="project_name" placeholder="e.g. Residential Villa – Plot 12" required/>
+                </div>
+                <div class="form-group">
+                  <label for="floor_count">Number of Floors</label>
+                  <select name="floor_count" id="floor_count">
+                    <option value="1">G (Ground Only)</option>
+                    <option value="2">G+1</option>
+                    <option value="3">G+2</option>
+                    <option value="4">G+3</option>
+                    <option value="5">G+4</option>
+                    <option value="6">G+5</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="plan_type">Plan Type</label>
+                  <select name="plan_type" id="plan_type">
+                    <option value="auto">🔍 Auto Detect</option>
+                    <option value="architectural">🏠 Architectural</option>
+                    <option value="structural">🏗️ Structural</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="region">City / Region</label>
+                  <select name="region" id="region">
+                    <option value="bangalore">Bangalore</option>
+                    <option value="mumbai">Mumbai</option>
+                    <option value="delhi">Delhi NCR</option>
+                    <option value="hyderabad">Hyderabad</option>
+                    <option value="chennai">Chennai</option>
+                    <option value="pune">Pune</option>
+                    <option value="ahmedabad">Ahmedabad</option>
+                    <option value="kolkata">Kolkata</option>
+                    <option value="tier2">Tier-2 City</option>
+                    <option value="tier3">Tier-3 / Rural</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="spec">Specification Grade</label>
+                  <select name="spec" id="spec">
+                    <option value="economy">Economy</option>
+                    <option value="standard" selected>Standard</option>
+                    <option value="premium">Premium</option>
+                    <option value="luxury">Luxury</option>
+                    <option value="ultra">Ultra-Luxury</option>
+                  </select>
+                </div>
+                <div class="form-group" style="justify-content:flex-end">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding-block:8px">
+                    <input type="checkbox" name="include_gst" value="true" checked style="width:auto"/>
+                    <span>Include GST (18% Material / 12% Service)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                <div class="icon">📁</div>
+                <p><strong>Click to browse</strong> or drag &amp; drop your <code>.DXF</code> file here</p>
+                <p style="font-size:.82rem;color:var(--muted)">Max 64 MB · Interactive CAD Viewer + IS-456 &amp; ML Estimation · Or draw one free in the <strong>Drawing</strong> tab</p>
+                <input type="file" name="file" id="file-input" accept=".dxf" style="display:none"/>
+                <div id="file-label"></div>
+              </div>
+
+              <div class="progress-bar" id="progress-bar">
+                <p style="font-size:.82rem;margin-bottom:4px;color:var(--muted)">Parsing DXF &amp; running estimation…</p>
+                <div class="bar"><div class="fill" id="progress-fill"></div></div>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:18px">
+                <button type="submit" class="btn btn-primary" id="submit-btn">🚀 Open in DXF Viewer &amp; Estimate</button>
+                <button type="submit" formaction="/predict" class="btn btn-success">⚡ Direct Estimate + PDF/Excel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><span>📚</span> IS-456 / NBC-2016 Thumb Rules Reference</h3>
+          </div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Architectural Thumb Rules">
+                <table class="suite-table">
+                  <thead><tr><th>Architectural Item (per sqft BUA)</th><th>Rule</th></tr></thead>
+                  <tbody>
+                    <tr><th>Cement (OPC 53)</th><td>0.42 bags/sqft</td></tr>
+                    <tr><th>Sand (River / M-Sand)</th><td>1.25 cft/sqft</td></tr>
+                    <tr><th>Aggregate 20mm</th><td>0.85 cft/sqft</td></tr>
+                    <tr><th>Bricks (230mm wall)</th><td>8.5 nos/sqft</td></tr>
+                    <tr><th>Steel TMT Fe500D</th><td>3.8 kg/sqft</td></tr>
+                    <tr><th>Floor Tiles (12% waste)</th><td>1.12× area</td></tr>
+                    <tr><th>Paint (2 coat)</th><td>2.6× BUA</td></tr>
+                    <tr><th>Plaster (12mm CM 1:4)</th><td>1.85× BUA</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Structural Thumb Rules">
+                <table class="suite-table">
+                  <thead><tr><th>Structural Item (per m³ RCC)</th><th>Rule</th></tr></thead>
+                  <tbody>
+                    <tr><th>Cement (M20/M25 mix)</th><td>7.6 bags/m³</td></tr>
+                    <tr><th>Sand</th><td>0.42 m³/m³</td></tr>
+                    <tr><th>Aggregate 20mm</th><td>0.84 m³/m³</td></tr>
+                    <tr><th>Steel reinforcement</th><td>85 kg/m³</td></tr>
+                    <tr><th>Formwork</th><td>5.2 m²/m³</td></tr>
+                    <tr><th>Min column size</th><td>230×230mm (IS 456)</td></tr>
+                    <tr><th>Column spacing</th><td>4.5m c/c typical</td></tr>
+                    <tr><th>Slab thickness</th><td>125mm 2-way (NBC)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 2: Quick Estimate -->
+      <div class="subview" data-est-view="quick" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h3><span>⚡</span> Instant Cost &amp; BOQ Estimate (No DXF Required)</h3>
+            <a href="/quick-estimate" class="btn btn-sm btn-outline" style="color:#fff;border-color:rgba(255,255,255,.5)">Open Full Page ↗</a>
+          </div>
+          <div class="card-body">
+            <form id="inline-qe-form">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="qe-area">Built-Up Area per Floor (sqft)</label>
+                  <input type="number" id="qe-area" value="1500" min="100" max="100000" required/>
+                </div>
+                <div class="form-group">
+                  <label for="qe-floors">Floors</label>
+                  <input type="number" id="qe-floors" value="2" min="1" max="20" required/>
+                </div>
+                <div class="form-group">
+                  <label for="qe-type">Plan Type</label>
+                  <select id="qe-type">
+                    <option value="architectural">Architectural</option>
+                    <option value="structural">Structural</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="qe-region">City / Region</label>
+                  <select id="qe-region">
+                    <option value="bangalore">Bangalore</option>
+                    <option value="mumbai">Mumbai</option>
+                    <option value="delhi">Delhi NCR</option>
+                    <option value="hyderabad">Hyderabad</option>
+                    <option value="chennai">Chennai</option>
+                    <option value="pune">Pune</option>
+                    <option value="ahmedabad">Ahmedabad</option>
+                    <option value="kolkata">Kolkata</option>
+                    <option value="tier2">Tier-2</option>
+                    <option value="tier3">Tier-3</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="qe-spec">Specification</label>
+                  <select id="qe-spec">
+                    <option value="economy">Economy</option>
+                    <option value="standard" selected>Standard</option>
+                    <option value="premium">Premium</option>
+                    <option value="luxury">Luxury</option>
+                    <option value="ultra">Ultra</option>
+                  </select>
+                </div>
+                <div class="form-group" style="justify-content:flex-end">
+                  <label style="display:flex;align-items:center;gap:8px;padding-block:8px">
+                    <input type="checkbox" id="qe-gst" checked style="width:auto"/> Include GST
+                  </label>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">⚡ Calculate Instant Estimate &amp; BOQ</button>
+            </form>
+            <div id="inline-qe-result" style="margin-top:18px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 3: Carbon & Value Engineering -->
+      <div class="subview" data-est-view="carbon" hidden>
+        <div class="form-grid">
+          <div class="card">
+            <div class="card-header"><h3><span>🌱</span> Embodied Carbon Footprint (ICE Database v3.0)</h3></div>
+            <div class="card-body">
+              <form id="inline-carbon-form">
+                <div class="form-grid">
+                  <div class="form-group"><label for="cb-cement">Cement (bags)</label><input type="number" id="cb-cement" value="650"/></div>
+                  <div class="form-group"><label for="cb-steel">TMT Steel (kg)</label><input type="number" id="cb-steel" value="5500"/></div>
+                  <div class="form-group"><label for="cb-agg">Aggregate (m³)</label><input type="number" id="cb-agg" value="45"/></div>
+                  <div class="form-group"><label for="cb-sand">Sand (m³)</label><input type="number" id="cb-sand" value="60"/></div>
+                  <div class="form-group"><label for="cb-bricks">Bricks (nos)</label><input type="number" id="cb-bricks" value="14000"/></div>
+                  <div class="form-group"><label for="cb-tiles">Floor Tiles (sqft)</label><input type="number" id="cb-tiles" value="1800"/></div>
+                </div>
+                <button type="submit" class="btn btn-success">🌱 Calculate Carbon Footprint</button>
+              </form>
+              <div id="inline-carbon-result" style="margin-top:16px"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3><span>💡</span> Value Engineering Advisor</h3></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label for="ve-area">Total Built-up Area (sqft)</label><input type="number" id="ve-area" value="2500"/></div>
+                <div class="form-group">
+                  <label for="ve-spec">Specification Grade</label>
+                  <select id="ve-spec">
+                    <option value="economy">Economy</option>
+                    <option value="standard" selected>Standard</option>
+                    <option value="premium">Premium</option>
+                    <option value="luxury">Luxury</option>
+                  </select>
+                </div>
+              </div>
+              <button type="button" id="run-ve-btn" class="btn btn-orange">💡 Generate Savings Recommendations</button>
+              <div id="inline-ve-result" style="margin-top:16px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 4: Budget & Optimiser -->
+      <div class="subview" data-est-view="budget" hidden>
+        <div class="card">
+          <div class="card-header"><h3><span>💰</span> Budget Control &amp; Cost Optimization Suite</h3></div>
+          <div class="card-body">
+            <div class="launcher-grid">
+              <div class="launcher-card">
+                <div class="icon">💰</div>
+                <h4>Project Budget Dashboard</h4>
+                <p>Track baseline budgets, phase-wise actual spend, variance alerts, and multi-project health metrics.</p>
+                <a href="/budget-dashboard" class="btn btn-primary btn-sm">Open Budget Dashboard →</a>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">⚡</div>
+                <h4>AI Budget Optimiser</h4>
+                <p>Run what-if cost reduction scenarios (AAC blocks, fly-ash, bulk procurement, RMC) with monthly cashflow.</p>
+                <a href="/budget-optimizer" class="btn btn-success btn-sm">Open Budget Optimiser →</a>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">🧮</div>
+                <h4>Interactive House Cost Calculator</h4>
+                <p>Room-by-room residential cost breakdown with interactive Chart.js visualisations.</p>
+                <a href="/house-cost-calculator" class="btn btn-orange btn-sm">Open House Calculator →</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 5: Rates, ML & Calculator -->
+      <div class="subview" data-est-view="tools" hidden>
+        <div class="card">
+          <div class="card-header"><h3><span>🛠️</span> Market Rates, ML Accuracy &amp; Benchmarks</h3></div>
+          <div class="card-body">
+            <div class="launcher-grid">
+              <div class="launcher-card">
+                <div class="icon">💹</div>
+                <h4>Material &amp; Labour Rate Manager</h4>
+                <p>Customize Q4 2024 / CPWD DSR rates for cement, TMT steel, RMC, bricks, labour &amp; finishing items.</p>
+                <a href="/rates-manager" class="btn btn-primary btn-sm">Open Rate Manager →</a>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">📊</div>
+                <h4>ML Model Metrics &amp; Accuracy</h4>
+                <p>Inspect R², MAE, RMSE, CV scores and feature importance for Architectural &amp; Structural ML models.</p>
+                <a href="/ml-metrics" class="btn btn-success btn-sm">View ML Metrics →</a>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">📈</div>
+                <h4>CPWD / Industry Benchmarks API</h4>
+                <p>View live regional indices, specification multipliers, and ₹/sqft benchmarks across building grades.</p>
+                <a href="/api/benchmarks" target="_blank" class="btn btn-outline btn-sm">Open Benchmarks JSON ↗</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 6: Integrations & REST API -->
+      <div class="subview" data-est-view="integrations" hidden>
+        <div class="card">
+          <div class="card-header"><h3><span>🔗</span> BIM / ERP Integrations &amp; Open REST API</h3></div>
+          <div class="card-body">
+            <div class="launcher-grid" style="margin-bottom:20px">
+              <div class="launcher-card">
+                <div class="icon">🏗️</div>
+                <h4>UltraTech Calculator</h4>
+                <p>Reference home-building material &amp; cost calculator inside an embedded modal.</p>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openSuiteDialog('ultratech-dialog','ultratech-frame','https://www.ultratechcement.com/for-homebuilders/homebuilding-explained/home-planning-tools/cost-calculator')">Open Modal</button>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">🔵</div>
+                <h4>Autodesk Revit / BIM360</h4>
+                <p>IFC4 JSON &amp; Revit schedule CSV endpoints for free BIM interoperability.</p>
+                <button type="button" class="btn btn-outline btn-sm" onclick="showApiInfo('revit')">View Endpoint</button>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">📅</div>
+                <h4>MS Project XML</h4>
+                <p>Export construction schedules to MS Project 2019+ XML from Estimation or Planning.</p>
+                <button type="button" class="btn btn-outline btn-sm" onclick="showApiInfo('ms-project')">View Endpoint</button>
+              </div>
+              <div class="launcher-card">
+                <div class="icon">🌱</div>
+                <h4>ICE Carbon API</h4>
+                <p>Standalone embodied carbon REST API endpoint.</p>
+                <button type="button" class="btn btn-outline btn-sm" onclick="showApiInfo('carbon')">View Endpoint</button>
+              </div>
+            </div>
+            <div id="api-info-box" class="alert alert-info" style="display:none"></div>
+            <pre style="background:#0f172a;color:#a7f3d0;padding:16px;border-radius:10px;font-size:.8rem;overflow:auto;line-height:1.55"># Full DXF estimation
+curl -X POST /api/v2/predict -F "file=@plan.dxf" -F "region=bangalore" -F "spec=standard"
+
+# Instant estimate (no DXF)
+curl -X POST /api/quick-estimate -H "Content-Type: application/json" -d '{"area_sqft":2000,"floors":2,"region":"bangalore","spec":"standard"}'
+
+# IS-456 3D Structural Analysis
+curl -X POST /api/modeling/analyze -H "Content-Type: application/json" -d '{"length_m":15,"width_m":12,"floors":3}'
+
+# CPM Schedule
+curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":[...]}'</pre>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 2: DRAWING (Free 2D CAD Studio — AutoCAD Alternative)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-drawing" class="suite-panel" role="tabpanel" aria-labelledby="tab-drawing" hidden>
+    <div class="panel-inner-wide">
+      <div class="studio-shell">
+        <div class="studio-toolbar" role="toolbar" aria-label="2D CAD Drawing Tools">
+          <div class="tool-group" role="group" aria-label="Selection and Draw">
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="select">🖱️ Select</button>
+            <button type="button" class="cad-btn active" aria-pressed="true" data-cad-tool="wall">🧱 Wall</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="polyline">〰️ PLine</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="room">⬜ Room</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="line">📏 Line</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="circle">⭕ Circle</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="column">🟥 Column</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="door">🚪 Door</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="window">🪟 Window</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="dim">📐 Dim</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="text">🔤 Text</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="Modify Tools">
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="move">✥ Move</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="copy">📑 Copy</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="offset">⫘ Offset</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="rotate">⟳ Rot90</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="mirror">⇄ Mirror</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="erase">🧹 Erase</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-cad-tool="pan">✋ Pan</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="CAD Precision">
+            <button type="button" class="cad-btn active" aria-pressed="true" id="cad-toggle-snap">🧲 Grid (F9)</button>
+            <button type="button" class="cad-btn active" aria-pressed="true" id="cad-toggle-osnap">🎯 OSNAP (F3)</button>
+            <button type="button" class="cad-btn" aria-pressed="false" id="cad-toggle-ortho">┼ Ortho (F8)</button>
+            <button type="button" class="cad-btn" id="cad-undo">↶ Undo</button>
+            <button type="button" class="cad-btn" id="cad-redo">↷ Redo</button>
+            <button type="button" class="cad-btn" id="cad-fit">⌖ Zoom Ext</button>
+            <button type="button" class="cad-btn" id="cad-clear">🗑️ Clear</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="Import and Export CAD">
+            <input type="file" id="cad-dxf-import-inp" accept=".dxf" style="display:none"/>
+            <select id="cad-import-unit" title="Unit to use when importing .DXF ($INSUNITS override)" style="background:#1a2f46;color:#cbd5e1;border:1px solid #2b4867;border-radius:6px;padding:5px 6px;font-size:0.74rem;font-weight:600">
+              <option value="auto" selected>DXF Unit: Auto</option>
+              <option value="mm">DXF: mm</option>
+              <option value="cm">DXF: cm</option>
+              <option value="m">DXF: m</option>
+              <option value="ft">DXF: ft</option>
+              <option value="in">DXF: in</option>
+            </select>
+            <button type="button" class="cad-btn" id="cad-import-dxf">📂 Import .DXF</button>
+            <select id="cad-paper-size" title="PDF Plot Paper Size" style="background:#1a2f46;color:#cbd5e1;border:1px solid #2b4867;border-radius:6px;padding:5px 6px;font-size:0.74rem;font-weight:600">
+              <option value="A3" selected>A3 PDF</option>
+              <option value="A4">A4 PDF</option>
+            </select>
+            <button type="button" class="cad-btn green" id="cad-export-pdf">📄 .PDF</button>
+            <button type="button" class="cad-btn" id="cad-print">🖨️ Print</button>
+            <button type="button" class="cad-btn" id="cad-export-dxf">⬇️ .DXF</button>
+            <button type="button" class="cad-btn" id="cad-export-svg">⬇️ .SVG</button>
+            <button type="button" class="cad-btn accent" id="cad-export-png">🖼️ .PNG</button>
+            <button type="button" class="cad-btn" onclick="window.runModuleAIAnalysis('drawing', window.getCADContext?.(), 'AI 2D Plan & NBC-2016 Review')">✨ AI Plan Review</button>
+          </div>
+        </div>
+
+        <div class="studio-body">
+          <div style="display:flex;flex-direction:column;min-width:0;min-height:0">
+            <div class="studio-viewport" style="flex:1">
+              <canvas id="cad-canvas"></canvas>
+              <div class="viewport-hud" id="cad-hud">X: 0.00m Y: 0.00m</div>
+            </div>
+            <div class="cad-command-bar">
+              <span id="cad-cmd-prompt" class="cad-cmd-prompt">Command ready. Aliases: L, PL, W, REC, C, COL, DR, DIM, M, CO, O, RO, MI, ZE, U</span>
+              <input type="text" id="cad-cmd-input" class="cad-cmd-input" placeholder="Command: L, PL, REC, C, O, M, ZE or length/@dx,dy + Enter"/>
+            </div>
+          </div>
+
+          <aside class="studio-sidebar" aria-label="CAD Properties and Takeoff">
+            <div class="side-section">
+              <h4>Drawing Settings &amp; Units</h4>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="cad-project-name">Drawing Title</label>
+                <input type="text" id="cad-project-name" value="ConstructAI_2D_Plan"/>
+              </div>
+              <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                <div class="form-group">
+                  <label for="cad-unit-select">Drawing Units</label>
+                  <select id="cad-unit-select">
+                    <option value="m" selected>Meters (m)</option>
+                    <option value="mm">Millimeters (mm)</option>
+                    <option value="cm">Centimeters (cm)</option>
+                    <option value="ft">Feet (ft)</option>
+                    <option value="in">Inches (in)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cad-text-scale">Text Size Scale</label>
+                  <select id="cad-text-scale">
+                    <option value="0.5">0.5× (Compact)</option>
+                    <option value="0.75">0.75× (Fine)</option>
+                    <option value="1" selected>1.0× (Defined)</option>
+                    <option value="1.5">1.5× (Large)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cad-room-label">Room Label</label>
+                  <input type="text" id="cad-room-label" value="Bedroom"/>
+                </div>
+                <div class="form-group">
+                  <label for="cad-offset-dist">Offset (<span class="cad-unit-lbl">m</span>)</label>
+                  <input type="number" id="cad-offset-dist" value="0.5" min="0.01" max="50000" step="any"/>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="cad-preset-select">Load Sample Template</label>
+                <select id="cad-preset-select">
+                  <option value="2bhk" selected>2BHK Apartment (9m × 8.3m)</option>
+                  <option value="villa">3BHK Villa (11m × 9.5m)</option>
+                  <option value="grid">Structural Column Grid (4×3)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="cad-rescale-factor">Rescale Active Geometry</label>
+                <div style="display:flex;gap:6px">
+                  <select id="cad-rescale-factor" style="flex:1">
+                    <option value="0.001">×0.001 (mm → m)</option>
+                    <option value="0.01">×0.01 (cm → m)</option>
+                    <option value="0.3048">×0.3048 (ft → m)</option>
+                    <option value="0.0254">×0.0254 (in → m)</option>
+                    <option value="3.28084">×3.2808 (m → ft)</option>
+                    <option value="10">×10</option>
+                    <option value="0.1">×0.1</option>
+                  </select>
+                  <button type="button" id="cad-rescale-btn" class="btn btn-sm btn-outline" style="white-space:nowrap">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="side-section">
+              <h4>Properties Inspector</h4>
+              <div id="cad-prop-inspector"></div>
+            </div>
+
+            <div class="side-section">
+              <h4>Live Geometry Takeoff</h4>
+              <div class="metric-pair"><span>Built-up Area</span><strong id="cad-stat-area">0 sqft</strong></div>
+              <div class="metric-pair"><span>Wall Length</span><strong id="cad-stat-walls">0 m</strong></div>
+              <div class="metric-pair"><span>Rooms</span><strong id="cad-stat-rooms">0</strong></div>
+              <div class="metric-pair"><span>Columns</span><strong id="cad-stat-cols">0</strong></div>
+              <div class="metric-pair"><span>Openings</span><strong id="cad-stat-openings">0</strong></div>
+              <div class="metric-pair"><span>Total Entities</span><strong id="cad-stat-entities">0</strong></div>
+            </div>
+
+            <div class="side-section">
+              <h4>✨ AI Text-to-CAD Studio</h4>
+              <div class="form-group" style="margin-bottom:6px">
+                <label for="cad-ai-mode">AI Mode</label>
+                <select id="cad-ai-mode">
+                  <option value="edit" selected>✏️ Edit Current / Imported Drawing</option>
+                  <option value="new">🆕 Generate New Floor Plan</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="cad-ai-prompt">AI Drawing / Edit Prompt</label>
+                <textarea id="cad-ai-prompt" rows="2" placeholder="e.g. Add a 3.5m x 2m balcony on the right, widen Kitchen to 4m, add columns at corners"></textarea>
+              </div>
+              <button type="button" id="cad-ai-gen-btn" class="btn btn-primary btn-sm" style="width:100%">✨ Apply AI Edit / Draw</button>
+              <div id="cad-ai-status" style="font-size:0.74rem;color:#7dd3fc;margin-top:6px"></div>
+            </div>
+
+            <div class="side-section">
+              <h4>CAD Layers</h4>
+              <div id="cad-layers-list"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 3: MODELING (Revit-Style 3D BIM & IS-456/IS-2502 Structural Studio)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-modeling" class="suite-panel" role="tabpanel" aria-labelledby="tab-modeling" hidden>
+    <div class="panel-inner-wide">
+      <div class="studio-shell">
+        <div class="studio-toolbar" role="toolbar" aria-label="3D BIM and Structural Modeling Tools">
+          <div class="tool-group" role="group" aria-label="3D Tool Mode">
+            <button type="button" class="cad-btn active" aria-pressed="true" id="bim-tool-orbit" title="Drag to orbit camera, click to select">🔄 Orbit</button>
+            <button type="button" class="cad-btn" aria-pressed="false" id="bim-tool-pushpull" title="Click &amp; drag any Wall/Slab/Column vertically to Push/Pull Height!">🔨 Push / Pull</button>
+            <button type="button" class="cad-btn" aria-pressed="false" id="bim-tool-measure" title="Click 2 BIM elements to measure 3D distance">📏 Measure</button>
+            <button type="button" class="cad-btn" id="bim-add-box" title="Add custom 3D slab/wall/canopy block">+ 3D Block</button>
+            <button type="button" class="cad-btn" id="bim-undo" title="Undo 3D Push/Pull or edit">↶ Undo</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="Visual Style">
+            <button type="button" class="cad-btn active" aria-pressed="true" data-bim-view="bim">🏢 3D BIM</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-bim-view="structural">🦴 Structural</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-bim-view="exploded">🧱 Exploded</button>
+            <button type="button" class="cad-btn" aria-pressed="false" data-bim-view="wireframe">🕸️ Wireframe</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="Camera Presets">
+            <button type="button" class="cad-btn" id="bim-cam-iso">📐 Iso</button>
+            <button type="button" class="cad-btn" id="bim-cam-top">⬇️ Plan</button>
+            <button type="button" class="cad-btn" id="bim-cam-front">➡️ North</button>
+            <button type="button" class="cad-btn" id="bim-cam-east">⬅️ East</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="BIM Discipline Visibility">
+            <button type="button" class="cad-btn active" id="bim-toggle-grid">#️⃣ Grids</button>
+            <button type="button" class="cad-btn active" id="bim-toggle-footings">🪨 Footings</button>
+            <button type="button" class="cad-btn active" id="bim-toggle-walls">🧱 Walls</button>
+            <button type="button" class="cad-btn active" id="bim-toggle-mep">🚿 Stair/MEP</button>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" aria-label="Section Cut Clip">
+            <label for="bim-section-cut" style="font-size:0.74rem;color:#93c5fd;font-weight:600;white-space:nowrap">✂️ Section Z: <span id="bim-section-val">100%</span></label>
+            <input type="range" id="bim-section-cut" min="15" max="100" value="100" step="5" style="width:82px;padding:0"/>
+            <label for="bim-4d-slider" style="font-size:0.74rem;color:#86efac;font-weight:600;white-space:nowrap;margin-left:6px">⏱️ 4D Seq: <span id="bim-4d-val">100%</span></label>
+            <input type="range" id="bim-4d-slider" min="0" max="100" value="100" step="10" style="width:82px;padding:0"/>
+          </div>
+          <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+          <div class="tool-group" role="group" aria-label="BIM Sync and Exports">
+            <input type="file" id="bim-dxf-inp" accept=".dxf" style="display:none"/>
+            <input type="file" id="bim-ifc-inp" accept=".ifc,.json" style="display:none"/>
+            <button type="button" class="cad-btn accent" id="bim-upload-dxf-btn" title="Upload 2D AutoCAD .DXF &amp; convert to 3D">📂 2D .DXF→3D</button>
+            <button type="button" class="cad-btn accent" id="bim-sync-cad" title="Convert active 2D CAD Drawing into 3D BIM">📐 CAD→3D</button>
+            <button type="button" class="cad-btn" id="bim-upload-ifc-btn" title="Open external .IFC (STEP) or IFC4 .json model">🌐 Open .IFC</button>
+            <button type="button" class="cad-btn green" id="bim-export-ifc-step" title="Download ISO-10303-21 STEP .ifc file">⬇️ .IFC STEP</button>
+            <button type="button" class="cad-btn green" id="bim-export-ifc">⬇️ IFC JSON</button>
+            <button type="button" class="cad-btn" id="bim-export-obj">⬇️ .OBJ</button>
+            <button type="button" class="cad-btn" id="bim-export-bbs">⬇️ BBS</button>
+          </div>
+        </div>
+
+        <div class="studio-body studio-body-left">
+          <aside class="studio-sidebar" aria-label="BIM Project Browser and Structural Parameters">
+            <div class="side-section">
+              <h4>1. Project Browser &amp; Levels</h4>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="bim-level-filter">Active Level / View Filter</label>
+                <select id="bim-level-filter">
+                  <option value="all" selected>All Building Storeys (3D)</option>
+                </select>
+              </div>
+              <div id="bim-cad-sync-status" style="font-size:0.74rem;color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <span>Parametric Grid Active</span>
+                <button type="button" id="bim-clear-cad" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem" hidden>Reset CAD Walls</button>
+              </div>
+            </div>
+
+            <div class="side-section">
+              <h4>2. Datum Grid &amp; Dimensions</h4>
+              <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px">
+                <div class="form-group"><label for="mod-length">Length (m)</label><input type="number" id="mod-length" class="mod-input" value="15" min="4" max="100" step="0.5"/></div>
+                <div class="form-group"><label for="mod-width">Width (m)</label><input type="number" id="mod-width" class="mod-input" value="12" min="4" max="100" step="0.5"/></div>
+                <div class="form-group"><label for="mod-floors">Storeys</label><input type="number" id="mod-floors" class="mod-input" value="3" min="1" max="20"/></div>
+                <div class="form-group"><label for="mod-height">Floor Ht (m)</label><input type="number" id="mod-height" class="mod-input" value="3.1" min="2.6" max="5.5" step="0.1"/></div>
+                <div class="form-group"><label for="mod-bayx">Bay X (m)</label><input type="number" id="mod-bayx" class="mod-input" value="4.5" min="2.5" max="9" step="0.5"/></div>
+                <div class="form-group"><label for="mod-bayy">Bay Y (m)</label><input type="number" id="mod-bayy" class="mod-input" value="4.0" min="2.5" max="9" step="0.5"/></div>
+              </div>
+            </div>
+
+            <div class="side-section">
+              <h4>3. IS-456 &amp; Coordination Inputs</h4>
+              <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                <div class="form-group">
+                  <label for="mod-conc">Concrete</label>
+                  <select id="mod-conc" class="mod-input">
+                    <option value="M20">M20</option>
+                    <option value="M25" selected>M25</option>
+                    <option value="M30">M30</option>
+                    <option value="M35">M35</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="mod-steel">Rebar Steel</label>
+                  <select id="mod-steel" class="mod-input">
+                    <option value="Fe415">Fe415</option>
+                    <option value="Fe500D" selected>Fe500D</option>
+                    <option value="Fe550">Fe550</option>
+                  </select>
+                </div>
+                <div class="form-group"><label for="mod-sbc">Soil SBC (kPa)</label><input type="number" id="mod-sbc" class="mod-input" value="180" min="60" max="600"/></div>
+                <div class="form-group"><label for="mod-ll">Live Load (kN/m²)</label><input type="number" id="mod-ll" class="mod-input" value="3.0" min="1.5" max="12" step="0.5"/></div>
+              </div>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="mod-zone">Seismic Zone (IS-1893)</label>
+                <select id="mod-zone" class="mod-input">
+                  <option value="II">Zone II (Low)</option>
+                  <option value="III" selected>Zone III (Moderate)</option>
+                  <option value="IV">Zone IV (Severe)</option>
+                  <option value="V">Zone V (Very Severe)</option>
+                </select>
+              </div>
+              <label style="display:flex;align-items:center;gap:7px;font-size:0.75rem;margin-bottom:10px;cursor:pointer">
+                <input type="checkbox" id="mod-mep-clash" class="mod-input" style="width:auto"/>
+                <span>Route MEP Shaft on Grid Beam (Test Clash)</span>
+              </label>
+              <button type="button" id="mod-analyze-btn" class="btn btn-primary" style="width:100%;margin-bottom:8px">⚙️ Build BIM + IS-456 &amp; BBS</button>
+              <button type="button" class="btn btn-success btn-sm" style="width:100%" onclick="window.runModuleAIAnalysis('modeling', window.getModelingAnalysis?.(), 'AI IS-456 &amp; BIM Review')">✨ AI BIM &amp; IS-456 Review</button>
+            </div>
+
+            <div class="side-section">
+              <h4>✨ AI 2D→3D &amp; Prompt Modeler</h4>
+              <div class="form-group" style="margin-bottom:8px">
+                <label for="bim-ai-prompt">3D Build / Edit Instruction</label>
+                <textarea id="bim-ai-prompt" rows="2" placeholder="e.g. Convert 2D drawing to G+1 house with 3.2m height, 230mm outer walls, 1m terrace parapet and front porch canopy"></textarea>
+              </div>
+              <button type="button" id="bim-ai-open-btn" class="btn btn-primary btn-sm" style="width:100%">✨ AI Build / Convert 2D→3D</button>
+              <div id="bim-ai-status" style="font-size:0.74rem;color:#7dd3fc;margin-top:6px"></div>
+            </div>
+
+            <div class="side-section">
+              <h4>4. BIM Properties &amp; Push/Pull</h4>
+              <div id="bim-prop-inspector" style="font-size:0.76rem;color:#94a3b8">
+                Click any 3D element (or switch to <strong>Push / Pull</strong> tool and drag up/down) to resize walls, slabs, columns &amp; roofs live.
+              </div>
+            </div>
+          </aside>
+
+          <div class="studio-viewport">
+            <canvas id="bim-canvas"></canvas>
+            <div class="viewport-hud" id="bim-hud">3D BIM Viewport — Drag to Orbit · Click Element to Inspect</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Built-Up Area</div><div class="kpi-val" id="mod-kpi-area">—</div></div>
+          <div class="kpi-card green"><div class="kpi-label">Total RCC Concrete</div><div class="kpi-val" id="mod-kpi-conc">—</div></div>
+          <div class="kpi-card orange"><div class="kpi-label">IS-2502 BBS Rebar</div><div class="kpi-val" id="mod-kpi-steel">—</div></div>
+          <div class="kpi-card purple"><div class="kpi-label">Shuttering Formwork</div><div class="kpi-val" id="mod-kpi-form">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Clash Coordination</div><div class="kpi-val" id="mod-kpi-clash">—</div></div>
+        </div>
+
+        <div class="subtool-bar" role="group" aria-label="BIM Documentation Tabs" style="margin-bottom:14px">
+          <button type="button" class="subtool-btn active" aria-pressed="true" data-bim-sub="design">🧮 Structural Design (IS-456)</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-bim-sub="bbs">📏 Bar Bending Schedule (IS-2502)</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-bim-sub="clashes">⚠️ Clash Detection (<span id="bim-clash-count">0</span>)</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-bim-sub="schedules">📋 Element Schedules</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-bim-sub="sync">🔗 5D Cost &amp; 4D Schedule</button>
+        </div>
+
+        <div class="card" data-bim-panel="design">
+          <div class="card-header"><h3><span>🧮</span> IS-456:2000 &amp; IS-1893 Preliminary Member Design Schedule</h3></div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Structural Member Design Results">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>Structural Element</th><th>Designed Section</th><th>Factored Demand / Check</th><th>Reinforcement Detailing</th><th>Status</th></tr>
+                </thead>
+                <tbody id="mod-results-body"></tbody>
+              </table>
+            </div>
+            <div id="mod-assumptions-box" class="alert alert-info" style="margin-top:12px;margin-bottom:0;font-size:0.8rem"></div>
+          </div>
+        </div>
+
+        <div class="card" data-bim-panel="bbs" hidden>
+          <div class="card-header">
+            <h3><span>📏</span> Bar Bending Schedule (IS-2502:1963 &amp; IS-456 Cl. 26.2.1)</h3>
+            <span id="mod-bbs-summary" class="status-pill status-info"></span>
+          </div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Bar Bending Schedule">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>Mark</th><th>Structural Member</th><th>Dia (mm)</th><th>Shape &amp; Hooks</th><th>Cutting Formula</th><th>Cut Len (m)</th><th>Nos</th><th>Total Len (m)</th><th>Weight (kg)</th></tr>
+                </thead>
+                <tbody id="mod-bbs-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-bim-panel="clashes" hidden>
+          <div class="card-header">
+            <h3><span>⚠️</span> 3D Geometric Clash Detection &amp; NBC-2016 Clearances</h3>
+            <span id="mod-clash-summary" class="status-pill status-pass">Checking…</span>
+          </div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="BIM Clash Detection Table">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>Clash ID</th><th>Severity</th><th>Category</th><th>Intersecting Elements</th><th>Location</th><th>Recommended Resolution</th><th>3D View</th></tr>
+                </thead>
+                <tbody id="mod-clash-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-bim-panel="schedules" hidden>
+          <div class="card-header">
+            <h3><span>📋</span> Live Parametric BIM Element Schedule</h3>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="bim-sched-filter" style="padding:5px 8px;border-radius:6px">
+                <option value="all">All IFC Types</option>
+                <option value="IfcColumn">Columns (IfcColumn)</option>
+                <option value="IfcBeam">Beams (IfcBeam)</option>
+                <option value="IfcSlab">Slabs (IfcSlab)</option>
+                <option value="IfcFooting">Footings (IfcFooting)</option>
+                <option value="IfcWall">Walls (IfcWall)</option>
+                <option value="IfcStair">Stairs (IfcStair)</option>
+                <option value="IfcDistributionFlowElement">MEP Shafts</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="BIM Element Schedule">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>BIM Mark</th><th>IFC Class</th><th>Level</th><th>Grid Ref</th><th>Section</th><th>Material</th><th>Volume (m³)</th><th>Action</th></tr>
+                </thead>
+                <tbody id="mod-sched-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-bim-panel="sync" hidden>
+          <div class="card-header"><h3><span>🔗</span> 5D Cost Integration, 4D Sequencing &amp; Model Revision Comparison</h3></div>
+          <div class="card-body">
+            <p style="font-size:0.88rem;color:var(--muted);margin-bottom:14px">Integrate live BIM/IFC elements directly with Estimation (5D Rate Ledger), Planning (4D Schedule), and baseline Model Revision Comparison (Rev A vs Rev B).</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+              <button type="button" class="btn btn-primary btn-sm" id="bim-sync-5d-btn">💰 Push BIM → Quick Estimate (5D)</button>
+              <button type="button" class="btn btn-success btn-sm" id="bim-sync-4d-btn">📅 Generate Storey Tasks → Planning (4D)</button>
+              <button type="button" class="btn btn-outline btn-sm" id="bim-ledger-5d-btn">🧮 Live 5D Cost Ledger</button>
+              <button type="button" class="btn btn-outline btn-sm" id="bim-pin-reva-btn">📌 Pin Revision A</button>
+              <button type="button" class="btn btn-outline btn-sm" id="bim-compare-rev-btn">🔍 Compare vs Rev A</button>
+            </div>
+            <div id="bim-5d4d-summary" class="alert alert-info" style="margin-bottom:10px;font-size:0.85rem">Run BIM analysis to view live 5D/4D quantities ready for sync.</div>
+            <div id="bim-5d-ledger-box" class="alert alert-success" hidden style="margin-bottom:10px;font-size:0.84rem"></div>
+            <div id="bim-rev-diff-box" class="alert alert-info" hidden style="margin-bottom:0;font-size:0.84rem"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 4: PLANNING (Free MS Project / Primavera P6 CPM & Gantt Studio)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-planning" class="suite-panel" role="tabpanel" aria-labelledby="tab-planning" hidden>
+    <div class="panel-inner-wide">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>📅</span> MS Project &amp; Asta Powerproject Construction Planning Studio</h3>
+        </div>
+        <div class="card-body">
+          <div class="form-grid" style="margin-bottom:14px">
+            <div class="form-group">
+              <label for="plan-project-name">Project Name</label>
+              <input type="text" id="plan-project-name" value="ConstructAI Residential G+1"/>
+            </div>
+            <div class="form-group">
+              <label for="plan-start-date">Start Date</label>
+              <input type="date" id="plan-start-date"/>
+            </div>
+            <div class="form-group">
+              <label for="plan-preset">Load WBS Template</label>
+              <select id="plan-preset">
+                <option value="residential" selected>Residential Building (G+1)</option>
+                <option value="commercial">Commercial Complex (G+4)</option>
+                <option value="infra">Highway &amp; Box Culvert</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="plan-calendar">Site Calendar</label>
+              <select id="plan-calendar">
+                <option value="6" selected>6-Day Week (Mon–Sat)</option>
+                <option value="7">7-Day Continuous</option>
+                <option value="5">5-Day Standard (Mon–Fri)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="plan-status-day">EVM Status Day <span class="hint">(blank = auto)</span></label>
+              <input type="number" id="plan-status-day" min="0" max="2000" placeholder="Auto"/>
+            </div>
+            <div class="form-group">
+              <label for="plan-max-workers">Max Crew Limit / Day <span class="hint">(0 = unlim)</span></label>
+              <input type="number" id="plan-max-workers" min="0" max="500" value="18"/>
+            </div>
+            <div class="form-group">
+              <label for="plan-pert-target">PERT Target Days <span class="hint">(blank = CPM)</span></label>
+              <input type="number" id="plan-pert-target" min="1" max="3000" placeholder="Auto"/>
+            </div>
+          </div>
+
+          <div class="studio-toolbar" role="toolbar" aria-label="Planning Controls" style="border-radius:8px;margin-bottom:16px">
+            <div class="tool-group" role="group" aria-label="Chart View Mode">
+              <button type="button" class="cad-btn active" aria-pressed="true" data-plan-view="gantt">📊 Gantt + Links</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-plan-view="asta">🏗️ Asta Multi-Bar Rows</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-plan-view="lob">📈 Line of Balance</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-plan-view="histogram">👷 Crew Histogram</button>
+            </div>
+            <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="tool-group" role="group" aria-label="Schedule Actions">
+              <button type="button" class="cad-btn green" id="plan-add-task">➕ Activity</button>
+              <button type="button" class="cad-btn" id="plan-set-baseline" title="Save Baseline BL0 for delay comparison">📌 Set Baseline BL0</button>
+              <button type="button" class="cad-btn" id="plan-clear-baseline" hidden>Clear BL</button>
+              <button type="button" class="cad-btn" aria-pressed="false" id="plan-level-btn" title="Automatically shift non-critical activities to respect Max Crew Limit">⚖️ Level Resources</button>
+            </div>
+            <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="tool-group" role="group" aria-label="Timeline Zoom">
+              <button type="button" class="cad-btn" aria-pressed="false" data-plan-zoom="day">Day</button>
+              <button type="button" class="cad-btn active" aria-pressed="true" data-plan-zoom="week">Week</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-plan-zoom="month">Month</button>
+            </div>
+            <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="tool-group" role="group" aria-label="Schedule Exports">
+              <button type="button" class="cad-btn accent" id="plan-export-pdf">📄 .PDF Report</button>
+              <button type="button" class="cad-btn" id="plan-export-xml">⬇️ MS Project .XML</button>
+              <button type="button" class="cad-btn" id="plan-export-csv">⬇️ .CSV</button>
+              <button type="button" class="cad-btn" onclick="window.runModuleAIAnalysis('planning', window.getPlanningSchedule?.(), 'AI CPM, EVM &amp; Resource Advisor')">✨ AI Advisor</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Duration / Baseline Var</div><div class="kpi-val" id="plan-kpi-dur">—</div></div>
+            <div class="kpi-card red"><div class="kpi-label">Critical Activities</div><div class="kpi-val" id="plan-kpi-crit">—</div></div>
+            <div class="kpi-card green"><div class="kpi-label">Budget (BAC) / Prog</div><div class="kpi-val" id="plan-kpi-cost">—</div></div>
+            <div class="kpi-card purple"><div class="kpi-label">EVM Indices (CPI / SPI)</div><div class="kpi-val" id="plan-kpi-evm">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">PERT Completion Prob</div><div class="kpi-val" id="plan-kpi-pert">—</div></div>
+            <div class="kpi-card orange"><div class="kpi-label">Peak Crew / Limit</div><div class="kpi-val" id="plan-kpi-crew">—</div></div>
+          </div>
+
+          <div id="plan-evm-strip" class="alert alert-info" style="font-size:0.82rem;margin-bottom:14px"></div>
+
+          <h4 id="plan-chart-title" style="margin-bottom:8px;color:var(--primary)">Interactive Gantt Chart (Red = Critical · Amber = Baseline BL0 · Green = % Complete)</h4>
+          <div class="gantt-wrap" style="margin-bottom:18px">
+            <canvas id="gantt-canvas"></canvas>
+          </div>
+
+          <h4 style="margin-bottom:8px;color:var(--primary)">Cumulative Cashflow S-Curve (Planned PV vs Actual AC &amp; Monthly Spend)</h4>
+          <div class="gantt-wrap" style="min-block-size:210px;margin-bottom:18px">
+            <canvas id="scurve-canvas"></canvas>
+          </div>
+
+          <h4 style="margin-bottom:8px;color:var(--primary)">WBS Activity Schedule (Supports <code>FS/SS/FF/SF +/- lag</code> e.g. <code>1SS+4</code>, <code>3FS-2</code>, PERT <code>O/P</code>, Crew &amp; Actual Cost)</h4>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="WBS Schedule Editor">
+            <table class="suite-table">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Activity Name</th><th>Zone / Line Row</th><th>Dur (d)</th><th>PERT O–P</th>
+                  <th>Links (FS/SS/FF/SF)</th><th>Crew</th><th>Budget (₹)</th><th>Actual Cost</th><th>% Done</th>
+                  <th>Window</th><th>Float / BL Var</th><th>Status</th><th>Del</th>
+                </tr>
+              </thead>
+              <tbody id="plan-tasks-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 5: STRUCTURAL ANALYSIS (Free STAAD.Pro FEA + ETABS Seismic/Modal)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-structural" class="suite-panel" role="tabpanel" aria-labelledby="tab-structural" hidden>
+    <div class="panel-inner-wide">
+      <div class="subtool-bar" role="group" aria-label="Structural Analysis Engines">
+        <button type="button" class="subtool-btn active" aria-pressed="true" data-str-sub="fea">📐 STAAD 2D Frame &amp; Truss FEA</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-str-sub="fea3d">🧊 STAAD 3D Space Frame (6 DOF/Node)</button>
+        <button type="button" class="subtool-btn" aria-pressed="false" data-str-sub="etabs">🏢 ETABS Multi-Storey Seismic, Wind &amp; Modal</button>
+      </div>
+
+      <!-- Subview A: STAAD.Pro 2D Frame & Truss FEA -->
+      <div class="subview" data-str-view="fea">
+        <div class="studio-shell">
+          <div class="studio-toolbar" role="toolbar" aria-label="STAAD FEA Diagram Controls">
+            <div class="tool-group" role="group" aria-label="Force Diagrams">
+              <button type="button" class="cad-btn active" aria-pressed="true" data-fea-diag="bmd">📉 BMD</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-fea-diag="sfd">📊 SFD</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-fea-diag="afd">↕️ AFD</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-fea-diag="deflection">〰️ Deflection</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-fea-diag="util">🎨 Utilization</button>
+            </div>
+            <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="tool-group" role="group" aria-label="Solve and Export">
+              <button type="button" class="cad-btn green" id="fea-solve-btn">⚙️ Solve Stiffness Matrix</button>
+              <button type="button" class="cad-btn accent" id="fea-export-pdf">📄 PDF Calc Sheet</button>
+              <button type="button" class="cad-btn" id="fea-export-json">⬇️ .JSON</button>
+              <button type="button" class="cad-btn" onclick="window.runModuleAIAnalysis('structural', window.getFEAContext?.(), 'AI STAAD.Pro FEA Diagnostics')">✨ AI FEA Diagnostics</button>
+            </div>
+          </div>
+
+          <div class="studio-body">
+            <div class="studio-viewport">
+              <canvas id="fea-canvas"></canvas>
+              <div class="viewport-hud" id="fea-hud">STAAD FEA Solver Ready</div>
+            </div>
+
+            <aside class="studio-sidebar" aria-label="FEA Model Controls">
+              <div class="side-section">
+                <h4>Frame / Truss &amp; Load Combo</h4>
+                <div class="form-group" style="margin-bottom:10px">
+                  <label for="fea-preset">Structural Preset</label>
+                  <select id="fea-preset">
+                    <option value="g2_frame" selected>G+2 RCC Building Frame (2-Bay)</option>
+                    <option value="cont_beam">3-Span Continuous Beam</option>
+                    <option value="portal_gable">Industrial Steel Gable Portal</option>
+                    <option value="cantilever_frame">Portal Frame + Cantilever</option>
+                    <option value="pratt_truss">Pratt Steel Roof Truss (12m Span)</option>
+                    <option value="warren_truss">Warren Bridge / Roof Truss (16m)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:10px">
+                  <label for="fea-combo">IS-456 / IS-800 Load Combo</label>
+                  <select id="fea-combo">
+                    <option value="1.5(DL+LL)" selected>1.5 (DL + LL) — Gravity Limit</option>
+                    <option value="1.2(DL+LL+EQX)">1.2 (DL + LL + EQX) — Combined</option>
+                    <option value="1.5(DL+EQX)">1.5 (DL + EQX) — Lateral Dominant</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="fea-lat-scale">Lateral Load Scale (EQX / Wind)</label>
+                  <input type="number" id="fea-lat-scale" value="1.0" min="0" max="5" step="0.25"/>
+                </div>
+              </div>
+
+              <div class="side-section">
+                <h4>Peak FEA Responses</h4>
+                <div class="metric-pair"><span>Max Moment</span><strong id="fea-kpi-moment">—</strong></div>
+                <div class="metric-pair"><span>Max Shear</span><strong id="fea-kpi-shear">—</strong></div>
+                <div class="metric-pair"><span>Max Deflection</span><strong id="fea-kpi-disp">—</strong></div>
+                <div class="metric-pair"><span>Total Vertical Reaction</span><strong id="fea-kpi-react">—</strong></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+          <div class="card-header"><h3><span>📏</span> Member Sections (Concrete / IS-800 Steel), Releases, Point Loads &amp; Utilization</h3></div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Frame Members FEA Results">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>Member</th><th>Len</th><th>Section / IS-Steel Profile</th><th>b×d (mm)</th><th>UDL (kN/m)</th><th>Pt Load (kN)</th><th>End Releases</th><th>Max M / V / P</th><th>Capacity Ratio</th></tr>
+                </thead>
+                <tbody id="fea-members-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-header"><h3><span>⚓</span> Support Reactions &amp; Nodal Displacements</h3></div>
+          <div class="card-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Support Reactions">
+              <table class="suite-table">
+                <thead>
+                  <tr><th>Support</th><th>Rx</th><th>Ry</th><th>Mz</th><th>Joint Disp</th></tr>
+                </thead>
+                <tbody id="fea-reactions-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview C: STAAD 3D Space Frame Solver (6 DOFs/node) -->
+      <div class="subview" data-str-view="fea3d" hidden>
+        <div class="studio-shell">
+          <div class="studio-toolbar" role="toolbar" aria-label="3D Space Frame Tools">
+            <div class="tool-group" role="group" aria-label="3D Frame Views">
+              <button type="button" class="cad-btn active" aria-pressed="true" data-f3d-mode="util">🎨 Utilization Map</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-f3d-mode="deflection">〰️ Exaggerated Deflection</button>
+              <button type="button" class="cad-btn" aria-pressed="false" data-f3d-mode="mz">📉 Major Moment Mz</button>
+            </div>
+            <span class="tool-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="tool-group" role="group" aria-label="3D Actions">
+              <button type="button" class="cad-btn" id="f3d-cam-iso">📐 Isometric</button>
+              <button type="button" class="cad-btn" id="f3d-cam-plan">⬇️ Plan</button>
+              <button type="button" class="cad-btn accent" id="f3d-import-bim">🔄 Import from 3D BIM</button>
+              <button type="button" class="cad-btn green" id="f3d-solve-btn">⚙️ Solve 3D Matrix (6-DOF)</button>
+              <button type="button" class="cad-btn" id="f3d-export-pdf">📄 PDF Calc Report</button>
+              <button type="button" class="cad-btn" onclick="window.runModuleAIAnalysis('structural', window.getFEA3DContext?.(), 'AI 3D Space Frame Review')">✨ AI 3D Review</button>
+            </div>
+          </div>
+
+          <div class="studio-body studio-body-left">
+            <aside class="studio-sidebar" aria-label="3D Space Frame Wizard">
+              <div class="side-section">
+                <h4>3D Structure Wizard</h4>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                  <div class="form-group"><label for="f3d-bx">Bays X</label><input type="number" id="f3d-bx" class="f3d-inp" value="2" min="1" max="5"/></div>
+                  <div class="form-group"><label for="f3d-bz">Bays Z</label><input type="number" id="f3d-bz" class="f3d-inp" value="2" min="1" max="5"/></div>
+                  <div class="form-group"><label for="f3d-floors">Storeys</label><input type="number" id="f3d-floors" class="f3d-inp" value="2" min="1" max="6"/></div>
+                  <div class="form-group"><label for="f3d-h">Storey Ht (m)</label><input type="number" id="f3d-h" class="f3d-inp" value="3.2" min="2.6" max="5" step="0.1"/></div>
+                  <div class="form-group"><label for="f3d-spanx">Span X (m)</label><input type="number" id="f3d-spanx" class="f3d-inp" value="5.0" min="2.5" max="10" step="0.5"/></div>
+                  <div class="form-group"><label for="f3d-spanz">Span Z (m)</label><input type="number" id="f3d-spanz" class="f3d-inp" value="4.5" min="2.5" max="10" step="0.5"/></div>
+                  <div class="form-group"><label for="f3d-udl">Beam UDL (kN/m)</label><input type="number" id="f3d-udl" class="f3d-inp" value="24" min="0" max="100"/></div>
+                  <div class="form-group"><label for="f3d-mat">Material</label>
+                    <select id="f3d-mat" class="f3d-inp">
+                      <option value="M25" selected>M25 RCC</option>
+                      <option value="M30">M30 RCC</option>
+                      <option value="STEEL">Structural Steel</option>
+                    </select>
+                  </div>
+                  <div class="form-group"><label for="f3d-fx">Lat. EQX (kN)</label><input type="number" id="f3d-fx" class="f3d-inp" value="24" min="0" max="250"/></div>
+                  <div class="form-group"><label for="f3d-fz">Lat. EQZ (kN)</label><input type="number" id="f3d-fz" class="f3d-inp" value="14" min="0" max="250"/></div>
+                </div>
+                <div class="form-group">
+                  <label for="f3d-combo">3D Load Combo</label>
+                  <select id="f3d-combo" class="f3d-inp">
+                    <option value="1.5(DL+LL)">1.5 (DL + LL)</option>
+                    <option value="1.2(DL+LL+EQX)" selected>1.2 (DL + LL + EQX/Z)</option>
+                    <option value="1.5(DL+EQX)">1.5 (DL + EQ)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="side-section">
+                <h4>3D Matrix Responses</h4>
+                <div class="metric-pair"><span>Active DOFs</span><strong id="f3d-kpi-dofs">—</strong></div>
+                <div class="metric-pair"><span>Max 3D Disp</span><strong id="f3d-kpi-disp">—</strong></div>
+                <div class="metric-pair"><span>Max Major Mz</span><strong id="f3d-kpi-mz">—</strong></div>
+                <div class="metric-pair"><span>Max Minor My</span><strong id="f3d-kpi-my">—</strong></div>
+                <div class="metric-pair"><span>Total Vertical Ry</span><strong id="f3d-kpi-ry">—</strong></div>
+              </div>
+            </aside>
+
+            <div class="studio-viewport">
+              <canvas id="fea3d-canvas"></canvas>
+              <div class="viewport-hud" id="fea3d-hud">3D Space Frame Solver Ready — Drag to Orbit</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:18px">
+          <div class="card">
+            <div class="card-header"><h3><span>🧱</span> 3D Member Biaxial Moments (Mz / My), Axial &amp; Utilization</h3></div>
+            <div class="card-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="3D Frame Member Results">
+                <table class="suite-table">
+                  <thead>
+                    <tr><th>Member</th><th>Conn.</th><th>Section</th><th>Fx (kN)</th><th>Mz (kN·m)</th><th>My (kN·m)</th><th>Torsion Mx</th><th>Util. Ratio</th></tr>
+                  </thead>
+                  <tbody id="f3d-members-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3><span>⚓</span> 3D Base Support Reactions (6-DOF)</h3></div>
+            <div class="card-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="3D Support Reactions">
+                <table class="suite-table">
+                  <thead>
+                    <tr><th>Node</th><th>Rx (kN)</th><th>Ry (kN)</th><th>Rz (kN)</th><th>Mx (kN·m)</th><th>Mz (kN·m)</th></tr>
+                  </thead>
+                  <tbody id="f3d-reactions-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview B: ETABS Multi-Storey Seismic, Wind & Modal Analysis -->
+      <div class="subview" data-str-view="etabs" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🏢</span> ETABS Multi-Storey Dynamic Modal, IS-1893 Seismic &amp; IS-875 Wind Analysis</h3>
+          </div>
+          <div class="card-body">
+            <div class="form-grid" style="margin-bottom:14px">
+              <div class="form-group"><label for="et-floors">Storeys (G+N)</label><input type="number" id="et-floors" class="et-input" value="6" min="2" max="25"/></div>
+              <div class="form-group"><label for="et-height">Storey Height (m)</label><input type="number" id="et-height" class="et-input" value="3.2" min="2.7" max="5" step="0.1"/></div>
+              <div class="form-group"><label for="et-bays">Bays (X dir)</label><input type="number" id="et-bays" class="et-input" value="3" min="1" max="8"/></div>
+              <div class="form-group"><label for="et-bay">Bay Span (m)</label><input type="number" id="et-bay" class="et-input" value="4.5" min="3" max="9" step="0.5"/></div>
+              <div class="form-group"><label for="et-width">Building Width (m)</label><input type="number" id="et-width" class="et-input" value="12" min="4" max="40"/></div>
+              <div class="form-group"><label for="et-col">Column Size (mm sq)</label><input type="number" id="et-col" class="et-input" value="350" min="230" max="900" step="25"/></div>
+              <div class="form-group">
+                <label for="et-conc">Concrete Grade</label>
+                <select id="et-conc" class="et-input">
+                  <option value="M20">M20</option>
+                  <option value="M25" selected>M25</option>
+                  <option value="M30">M30</option>
+                  <option value="M35">M35</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="et-zone">Seismic Zone</label>
+                <select id="et-zone" class="et-input">
+                  <option value="II">Zone II</option>
+                  <option value="III" selected>Zone III</option>
+                  <option value="IV">Zone IV</option>
+                  <option value="V">Zone V</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="et-soil">Soil Type</label>
+                <select id="et-soil" class="et-input">
+                  <option value="I">Type I (Rock/Hard)</option>
+                  <option value="II" selected>Type II (Medium)</option>
+                  <option value="III">Type III (Soft)</option>
+                </select>
+              </div>
+              <div class="form-group"><label for="et-wind">Wind Speed Vb (m/s)</label><input type="number" id="et-wind" class="et-input" value="39" min="30" max="60"/></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">
+              <button type="button" id="et-run-btn" class="btn btn-primary">🚀 Run Modal, Seismic &amp; Wind Analysis</button>
+              <button type="button" id="et-export-pdf" class="btn btn-outline">📄 Export ETABS PDF Report</button>
+              <button type="button" class="btn btn-success" onclick="window.runModuleAIAnalysis('structural', window.getETABSContext?.(), 'AI ETABS Seismic &amp; Drift Review')">✨ AI Seismic &amp; Drift Review</button>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card"><div class="kpi-label">Fundamental Period</div><div class="kpi-val" id="et-kpi-t1">—</div></div>
+              <div class="kpi-card orange"><div class="kpi-label">Seismic Base Shear (Vb)</div><div class="kpi-val" id="et-kpi-vb">—</div></div>
+              <div class="kpi-card purple"><div class="kpi-label">Wind Base Shear</div><div class="kpi-val" id="et-kpi-wind">—</div></div>
+              <div class="kpi-card green"><div class="kpi-label">Max Drift Ratio (≤0.004)</div><div class="kpi-val" id="et-kpi-drift">—</div></div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom:18px">
+              <div class="gantt-wrap" style="min-block-size:280px"><canvas id="etabs-drift-canvas"></canvas></div>
+              <div class="gantt-wrap" style="min-block-size:280px"><canvas id="etabs-modes-canvas"></canvas></div>
+            </div>
+
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="ETABS Storey Response Table">
+              <table class="suite-table">
+                <thead>
+                  <tr>
+                    <th>Storey</th><th>Elev (m)</th><th>Weight Wi</th><th>EQ Force Qi</th>
+                    <th>EQ Shear Vi</th><th>Wind Shear</th><th>OT Moment</th><th>Drift (Ratio)</th><th>IS-1893 Check</th>
+                  </tr>
+                </thead>
+                <tbody id="et-storeys-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 6: CONSTRUCTION SITE MANAGEMENT (DPR, WIR/RFI/NCR, Pour Cards, HIRA)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-site" class="suite-panel" role="tabpanel" aria-labelledby="tab-site" hidden>
+    <div class="panel-inner-wide">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>👷</span> Construction Site Management, QA/QC &amp; Safety Hub</h3>
+          <span class="hero-badge">DPR · WIR · RFI · NCR · IS-456 Cubes · HIRA</span>
+        </div>
+        <div class="card-body">
+          <div class="subtool-bar" role="toolbar" aria-label="Site Operations Modules" style="margin-bottom:14px">
+            <button type="button" class="subtool-btn active" aria-pressed="true" data-site-sub="dpr">📋 DPR &amp; Manpower</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-site-sub="qalog">📝 WIR / RFI / NCR</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-site-sub="pour">🧱 Pour Cards &amp; Cubes</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-site-sub="hira">🦺 QA Checklists &amp; HIRA</button>
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-outline btn-sm" id="site-seed-btn">📥 Load Sample Site Logs</button>
+            <button type="button" class="btn btn-primary btn-sm" id="site-pdf-btn">📄 Export Site PDF Report</button>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom:16px">
+            <div class="kpi-card"><div class="kpi-label">Total Logged Entries</div><div class="kpi-val" id="site-kpi-total">0</div></div>
+            <div class="kpi-card orange"><div class="kpi-label">Open RFI / NCR Issues</div><div class="kpi-val" id="site-kpi-open">0</div></div>
+            <div class="kpi-card green"><div class="kpi-label">Pour Cards Logged</div><div class="kpi-val" id="site-kpi-pours">0</div></div>
+            <div class="kpi-card purple"><div class="kpi-label">Latest DPR Site Strength</div><div class="kpi-val" id="site-kpi-crew">0 Workers</div></div>
+          </div>
+
+          <div id="site-status-banner" class="alert alert-info" role="status" aria-live="polite" hidden style="margin-bottom:14px"></div>
+
+          <!-- Sub-Panel A: DPR & Manpower -->
+          <div id="site-sub-dpr">
+            <form id="site-dpr-form" aria-labelledby="dpr-form-heading">
+              <h4 id="dpr-form-heading" style="margin-bottom:10px">Daily Progress Report (DPR) Entry</h4>
+              <div class="form-grid" style="margin-bottom:12px">
+                <div class="form-group"><label for="dpr-date">Report Date</label><input type="date" id="dpr-date" name="record_date" required/></div>
+                <div class="form-group"><label for="dpr-weather">Site Weather</label>
+                  <select id="dpr-weather" name="weather"><option value="Clear">Clear / Working</option><option value="Partly Cloudy">Cloudy / Humid</option><option value="Rain Delay">Rain Delay</option><option value="Extreme Heat">Extreme Heat (&gt;42°C)</option></select>
+                </div>
+                <div class="form-group"><label for="dpr-title">Work Area / Activity Title</label><input type="text" id="dpr-title" name="title" placeholder="e.g. GF Columns Grid A-C Concreting" required/></div>
+                <div class="form-group"><label for="dpr-skilled">Skilled Workers</label><input type="number" id="dpr-skilled" min="0" value="10"/></div>
+                <div class="form-group"><label for="dpr-unskilled">Unskilled Helpers</label><input type="number" id="dpr-unskilled" min="0" value="14"/></div>
+                <div class="form-group"><label for="dpr-shift">Shift Hours</label><input type="number" id="dpr-shift" min="1" max="24" step="0.5" value="8"/></div>
+                <div class="form-group"><label for="dpr-machinery">Machinery Hours</label><input type="number" id="dpr-machinery" min="0" step="0.5" value="6"/></div>
+                <div class="form-group"><label for="dpr-hindrance">Hindrance Hours</label><input type="number" id="dpr-hindrance" min="0" step="0.5" value="0"/></div>
+                <div class="form-group"><label for="dpr-planned">Planned Qty</label><input type="number" id="dpr-planned" min="0" step="0.1" value="25"/></div>
+                <div class="form-group"><label for="dpr-actual">Actual Output Qty</label><input type="number" id="dpr-actual" min="0" step="0.1" value="23"/></div>
+                <div class="form-group"><label for="dpr-unit">Output Unit</label>
+                  <select id="dpr-unit"><option value="m³">m³</option><option value="m²">m²</option><option value="MT">MT</option><option value="Rm">Rm</option></select>
+                </div>
+                <div class="form-group"><label for="dpr-materials">Materials Consumed</label><input type="text" id="dpr-materials" placeholder="e.g. M25 RMC 23m³, TMT 1.8 MT"/></div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px">
+                <div class="form-group" style="flex:1;min-width:220px"><label for="dpr-remarks">Site Engineer Remarks / Bottlenecks</label><input type="text" id="dpr-remarks" placeholder="Quality notes, safety briefing or client instructions"/></div>
+                <div class="form-group">
+                  <label for="dpr-photo">Site Progress Photo (JPG/PNG/WebP)</label>
+                  <input type="file" id="dpr-photo" accept=".jpg,.jpeg,.png,.webp"/>
+                </div>
+                <button type="submit" class="btn btn-success">💾 Save DPR Entry</button>
+              </div>
+              <div id="dpr-photo-preview" style="margin-bottom:10px"></div>
+            </form>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Daily Progress Reports Log">
+              <table class="suite-table">
+                <caption>Saved Daily Progress Reports (DPR)</caption>
+                <thead><tr><th scope="col">Ref</th><th scope="col">Date</th><th scope="col">Work Area</th><th scope="col">Weather</th><th scope="col">Crew / Hrs</th><th scope="col">Output / Target</th><th scope="col">Productivity</th><th scope="col">Photo</th><th scope="col">Action</th></tr></thead>
+                <tbody id="site-dpr-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-Panel B: WIR / RFI / NCR -->
+          <div id="site-sub-qalog" hidden>
+            <form id="site-qa-form" aria-labelledby="qa-form-heading">
+              <h4 id="qa-form-heading" style="margin-bottom:10px">Work Inspection Request (WIR), RFI &amp; Non-Conformance Report (NCR)</h4>
+              <div class="form-grid" style="margin-bottom:12px">
+                <div class="form-group"><label for="qa-cat">Register Type</label>
+                  <select id="qa-cat"><option value="wir">WIR — Work Inspection Request</option><option value="rfi">RFI — Request for Information</option><option value="ncr">NCR — Non-Conformance Report</option><option value="material">MAS — Material Approval Submittal</option></select>
+                </div>
+                <div class="form-group"><label for="qa-date">Issue Date</label><input type="date" id="qa-date" required/></div>
+                <div class="form-group"><label for="qa-location">Location / Drawing Ref</label><input type="text" id="qa-location" placeholder="e.g. Grid B2 Slab +3.2m"/></div>
+                <div class="form-group"><label for="qa-severity">Discipline / Severity</label>
+                  <select id="qa-severity"><option value="Structural">Structural</option><option value="Architectural">Architectural</option><option value="MEP">MEP</option><option value="Minor">Minor Defect</option><option value="Major">Major Defect</option><option value="Critical">Critical Hold Point</option></select>
+                </div>
+                <div class="form-group" style="grid-column:span 2"><label for="qa-title">Subject / Inspection Item</label><input type="text" id="qa-title" placeholder="Describe inspection, drawing discrepancy or defect" required/></div>
+                <div class="form-group" style="grid-column:span 2"><label for="qa-details">Technical Question / Root Cause / Corrective Action</label><input type="text" id="qa-details" placeholder="Proposed resolution, ACI/IS clause or engineer sign-off note"/></div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+                <button type="submit" class="btn btn-primary">➕ Submit Register Entry</button>
+                <div class="tool-group" role="group" aria-label="Filter QA Log">
+                  <button type="button" class="cad-btn active" aria-pressed="true" data-qafilter="all">All</button>
+                  <button type="button" class="cad-btn" aria-pressed="false" data-qafilter="wir">WIR</button>
+                  <button type="button" class="cad-btn" aria-pressed="false" data-qafilter="rfi">RFI</button>
+                  <button type="button" class="cad-btn" aria-pressed="false" data-qafilter="ncr">NCR</button>
+                  <button type="button" class="cad-btn" aria-pressed="false" data-qafilter="material">Materials</button>
+                </div>
+              </div>
+            </form>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="WIR RFI NCR Register">
+              <table class="suite-table">
+                <caption>WIR, RFI, NCR &amp; Material Approvals Register</caption>
+                <thead><tr><th scope="col">Ref</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Location</th><th scope="col">Subject &amp; Details</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody id="site-qa-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-Panel C: Concrete Pour Cards & Cube Testing -->
+          <div id="site-sub-pour" hidden>
+            <form id="site-pour-form" aria-labelledby="pour-form-heading">
+              <h4 id="pour-form-heading" style="margin-bottom:10px">Concrete Pour Card &amp; IS-456 / IS-516 Cube Acceptance Test</h4>
+              <div class="form-grid" style="margin-bottom:12px">
+                <div class="form-group"><label for="pour-date">Casting Date</label><input type="date" id="pour-date" required/></div>
+                <div class="form-group"><label for="pour-title">Structural Element / Pour Location</label><input type="text" id="pour-title" placeholder="e.g. First Floor Slab & Beams" required/></div>
+                <div class="form-group"><label for="pour-grade">Concrete Grade</label>
+                  <select id="pour-grade"><option>M15</option><option>M20</option><option selected>M25</option><option>M30</option><option>M35</option><option>M40</option></select>
+                </div>
+                <div class="form-group"><label for="pour-vol">Volume (m³)</label><input type="number" id="pour-vol" min="0.1" step="0.5" value="20"/></div>
+                <div class="form-group"><label for="pour-slump">Slump (mm)</label><input type="number" id="pour-slump" min="0" max="250" value="105"/></div>
+                <div class="form-group"><label for="pour-wc">w/c Ratio</label><input type="number" id="pour-wc" min="0.25" max="0.80" step="0.01" value="0.45"/></div>
+                <div class="form-group"><label for="pour-age">Cube Test Age</label>
+                  <select id="pour-age"><option value="28" selected>28 Days (Compliance)</option><option value="7">7 Days (Indicative)</option></select>
+                </div>
+                <div class="form-group"><label for="pour-unit-mode">Cube Input Units (150mm)</label>
+                  <select id="pour-unit-mode"><option value="mpa" selected>MPa (N/mm²)</option><option value="kn">Failure Load (kN)</option></select>
+                </div>
+                <div class="form-group"><label for="pour-c1">Cube #1 Reading</label><input type="number" id="pour-c1" step="0.1" value="29.5"/></div>
+                <div class="form-group"><label for="pour-c2">Cube #2 Reading</label><input type="number" id="pour-c2" step="0.1" value="30.4"/></div>
+                <div class="form-group"><label for="pour-c3">Cube #3 Reading</label><input type="number" id="pour-c3" step="0.1" value="28.8"/></div>
+              </div>
+              <fieldset style="border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px">
+                <legend style="font-size:0.82rem;font-weight:700;padding:0 6px">Pre-Pour Field Clearance</legend>
+                <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.84rem">
+                  <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="pour-chk-oil" checked/> Shutter Oiling &amp; Cleaning</label>
+                  <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="pour-chk-cover" checked/> Cover Blocks Checked</label>
+                  <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="pour-chk-rebar" checked/> Rebar Inspected</label>
+                  <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="pour-chk-vib" checked/> Standby Needle Vibrator</label>
+                </div>
+              </fieldset>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+                <button type="button" class="btn btn-outline" id="pour-eval-btn">🔬 Check IS-456 Acceptance</button>
+                <button type="submit" class="btn btn-success">💾 Save Pour Card</button>
+              </div>
+              <div id="pour-eval-result" class="alert alert-info" hidden style="margin-bottom:14px"></div>
+            </form>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Concrete Pour Card Register">
+              <table class="suite-table">
+                <caption>Concrete Pour Cards &amp; Cube Test Register</caption>
+                <thead><tr><th scope="col">Ref</th><th scope="col">Date</th><th scope="col">Location</th><th scope="col">Grade / Vol</th><th scope="col">Slump / w/c</th><th scope="col">Cubes (MPa)</th><th scope="col">Mean / Var</th><th scope="col">IS-456 Verdict</th><th scope="col">Action</th></tr></thead>
+                <tbody id="site-pour-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-Panel D: QA Checklists & HIRA -->
+          <div id="site-sub-hira" hidden>
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px;margin-bottom:16px">
+              <div class="card" style="box-shadow:none;border:1px solid var(--border)">
+                <div class="card-header"><h4>Standard Indian QA Checklists</h4></div>
+                <div class="card-body">
+                  <div class="form-group" style="margin-bottom:10px">
+                    <label for="chk-template">Inspection Checklist Template</label>
+                    <select id="chk-template"></select>
+                  </div>
+                  <div id="chk-items-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+                  <div class="form-group" style="margin-bottom:10px"><label for="chk-location">Grid / Area Inspected</label><input type="text" id="chk-location" value="Block A Ground Floor"/></div>
+                  <button type="button" class="btn btn-primary btn-sm" id="chk-save-btn">✅ Save Completed Checklist</button>
+                </div>
+              </div>
+
+              <form id="site-hira-form" class="card" style="box-shadow:none;border:1px solid var(--border)" aria-labelledby="hira-heading">
+                <div class="card-header"><h4 id="hira-heading">🦺 HIRA Safety &amp; Risk Matrix (L × S)</h4></div>
+                <div class="card-body">
+                  <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+                    <div class="form-group" style="grid-column:span 2"><label for="hira-title">Activity &amp; Identified Hazard</label><input type="text" id="hira-title" placeholder="e.g. Deep Trench Excavation > 1.8m" required/></div>
+                    <div class="form-group"><label for="hira-like">Initial Likelihood (1–5)</label><input type="number" id="hira-like" min="1" max="5" value="4"/></div>
+                    <div class="form-group"><label for="hira-sev">Initial Severity (1–5)</label><input type="number" id="hira-sev" min="1" max="5" value="4"/></div>
+                    <div class="form-group" style="grid-column:span 2"><label for="hira-controls">Engineering &amp; PPE Control Measures</label><input type="text" id="hira-controls" placeholder="Shoring boxes, edge barricades, harness & PTW" required/></div>
+                    <div class="form-group"><label for="hira-res-like">Residual Likelihood (1–5)</label><input type="number" id="hira-res-like" min="1" max="5" value="1"/></div>
+                    <div class="form-group"><label for="hira-res-sev">Residual Severity (1–5)</label><input type="number" id="hira-res-sev" min="1" max="5" value="3"/></div>
+                  </div>
+                  <div style="display:flex;gap:10px;align-items:center">
+                    <button type="submit" class="btn btn-success btn-sm">🛡️ Log HIRA Assessment</button>
+                    <span id="hira-preview-badge" style="font-size:0.82rem;font-weight:700"></span>
+                  </div>
+                </div>
+              </form>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="HIRA & QA Checklist Register">
+              <table class="suite-table">
+                <caption>Saved QA Checklists &amp; HIRA Safety Assessments</caption>
+                <thead><tr><th scope="col">Ref</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Activity / Location</th><th scope="col">Risk / Score</th><th scope="col">Controls / Summary</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                <tbody id="site-hira-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 7: SURVEYING & GEOMATICS (Traverse, RL, Contours, Cut/Fill, COGO)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-survey" class="suite-panel" role="tabpanel" aria-labelledby="tab-survey" hidden>
+    <div class="panel-inner-wide">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🧭</span> Surveying, Total Station &amp; Earthwork Geomatics Studio</h3>
+          <span class="hero-badge">Bowditch / Transit · RL Checks · Contours · Cut/Fill · COGO</span>
+        </div>
+        <div class="card-body">
+          <div class="subtool-bar" role="toolbar" aria-label="Surveying Modules" style="margin-bottom:14px">
+            <button type="button" class="subtool-btn active" aria-pressed="true" data-surv-sub="traverse">📐 Traverse Adjustment</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-surv-sub="levelling">📏 Levelling &amp; RL Sheet</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-surv-sub="earthwork">⛰️ Contours &amp; Cut/Fill</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-surv-sub="cogo">🧮 COGO &amp; Stadia</button>
+            <span style="flex:1"></span>
+            <label for="surv-file-input" class="btn btn-outline btn-sm" style="cursor:pointer">📂 Import Total Station (.CSV/.SDR/.GSI)<input type="file" id="surv-file-input" accept=".csv,.txt,.sdr,.gsi,.xyz,.pts" hidden/></label>
+            <button type="button" class="btn btn-outline btn-sm" id="surv-export-dxf">📐 Export Survey .DXF</button>
+            <button type="button" class="btn btn-primary btn-sm" id="surv-export-pdf">📄 Export Survey .PDF</button>
+          </div>
+
+          <div id="surv-status-banner" class="alert alert-info" role="status" aria-live="polite" hidden style="margin-bottom:12px"></div>
+
+          <!-- Sub-Panel 1: Traverse Adjustment -->
+          <div id="surv-sub-traverse">
+            <div class="form-grid" style="margin-bottom:12px">
+              <div class="form-group"><label for="trav-project-name">Survey Project Name</label><input type="text" id="trav-project-name" value="ConstructAI Site Survey"/></div>
+              <div class="form-group"><label for="trav-method">Adjustment Rule</label>
+                <select id="trav-method"><option value="bowditch" selected>Bowditch (Compass) Rule</option><option value="transit">Transit Rule</option></select>
+              </div>
+              <div class="form-group"><label for="trav-ang-mode">Input Mode</label>
+                <select id="trav-ang-mode"><option value="bearings" selected>Whole Circle Bearings (WCB)</option><option value="interior_left">Included Angles (Left)</option><option value="interior_right">Included Angles (Right)</option></select>
+              </div>
+              <div class="form-group"><label for="trav-open-bearing">Opening Bearing (if Angles)</label><input type="text" id="trav-open-bearing" value="045°00'00&quot;"/></div>
+              <div class="form-group"><label for="trav-start-e">Start Station Easting (m)</label><input type="number" id="trav-start-e" step="0.01" value="1000"/></div>
+              <div class="form-group"><label for="trav-start-n">Start Station Northing (m)</label><input type="number" id="trav-start-n" step="0.01" value="1000"/></div>
+              <div class="form-group" style="justify-content:flex-end">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="trav-closed" checked style="width:auto"/> Closed Loop Traverse</label>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+              <button type="button" class="btn btn-success btn-sm" id="trav-run-btn">▶ Adjust Traverse</button>
+              <button type="button" class="btn btn-outline btn-sm" id="trav-add-leg">➕ Add Leg</button>
+              <button type="button" class="btn btn-outline btn-sm" id="trav-sample-btn">Reset Closed Loop Sample</button>
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom:14px">
+              <div class="kpi-card"><div class="kpi-label">Linear Misclosure</div><div class="kpi-val" id="trav-kpi-err">—</div></div>
+              <div class="kpi-card green"><div class="kpi-label">Relative Precision</div><div class="kpi-val" id="trav-kpi-prec">—</div></div>
+              <div class="kpi-card orange"><div class="kpi-label">Enclosed Area</div><div class="kpi-val" id="trav-kpi-area">—</div></div>
+              <div class="kpi-card purple"><div class="kpi-label">Traverse Perimeter</div><div class="kpi-val" id="trav-kpi-perim">—</div></div>
+            </div>
+
+            <div class="studio-body studio-body-auto">
+              <div class="studio-canvas-wrap" style="padding:10px">
+                <canvas id="trav-canvas" width="700" height="390" style="width:100%;height:390px" aria-label="Traverse Polygon Plot"></canvas>
+              </div>
+              <aside class="studio-sidebar studio-sidebar-table">
+                <h4>Adjusted Stations &amp; Corrections</h4>
+                <div id="trav-summary-notes" style="font-size:0.78rem;color:#cbd5e1;margin-bottom:8px"></div>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Traverse Legs Table" style="max-block-size:320px">
+                  <table class="suite-table" style="font-size:0.76rem">
+                    <thead><tr><th scope="col">Leg</th><th scope="col">Dist (m)</th><th scope="col">WCB / Ang</th><th scope="col">Adj E</th><th scope="col">Adj N</th><th scope="col"></th></tr></thead>
+                    <tbody id="trav-legs-body"></tbody>
+                  </table>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 2: Levelling & RL Sheet -->
+          <div id="surv-sub-levelling" hidden>
+            <div class="form-grid" style="margin-bottom:12px">
+              <div class="form-group"><label for="lvl-bm">Starting Benchmark RL (m)</label><input type="number" id="lvl-bm" step="0.001" value="100.000"/></div>
+              <div class="form-group"><label for="lvl-closing-bm">Closing Target BM (optional)</label><input type="number" id="lvl-closing-bm" step="0.001" placeholder="e.g. 100.000"/></div>
+              <div class="form-group"><label for="lvl-km">Circuit Length (km)</label><input type="number" id="lvl-km" step="0.05" min="0.05" value="0.5"/></div>
+              <div class="form-group"><label for="lvl-method">Reduction Method</label>
+                <select id="lvl-method"><option value="hi" selected>Height of Collimation (HI)</option><option value="rise_fall">Rise &amp; Fall Method</option></select>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-bottom:12px">
+              <button type="button" class="btn btn-success btn-sm" id="lvl-run-btn">▶ Compute RL &amp; Arithmetic Checks</button>
+              <button type="button" class="btn btn-outline btn-sm" id="lvl-add-row">➕ Add Station Row</button>
+            </div>
+            <div id="lvl-check-banner" class="alert alert-info" style="margin-bottom:12px"></div>
+            <div class="studio-body studio-body-auto">
+              <div class="studio-canvas-wrap" style="padding:10px">
+                <canvas id="lvl-canvas" width="700" height="330" style="width:100%;height:330px" aria-label="Longitudinal Ground Profile Plot"></canvas>
+              </div>
+              <aside class="studio-sidebar studio-sidebar-table">
+                <h4>Field Book Observations</h4>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Levelling Field Book" style="max-block-size:300px">
+                  <table class="suite-table" style="font-size:0.75rem">
+                    <thead><tr><th scope="col">Stn</th><th scope="col">Ch(m)</th><th scope="col">BS</th><th scope="col">IS</th><th scope="col">FS</th><th scope="col">Adj RL</th><th scope="col"></th></tr></thead>
+                    <tbody id="lvl-rows-body"></tbody>
+                  </table>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 3: Contours & Cut/Fill Earthwork -->
+          <div id="surv-sub-earthwork" hidden>
+            <div class="form-grid" style="margin-bottom:12px">
+              <div class="form-group"><label for="ew-ci">Contour Interval (m)</label><input type="number" id="ew-ci" step="0.1" min="0.05" value="0.5"/></div>
+              <div class="form-group"><label for="ew-design-rl">Design Formation RL (m, blank=Mean)</label><input type="number" id="ew-design-rl" step="0.05" placeholder="Auto Mean"/></div>
+              <div class="form-group"><label for="ew-sx">Slope X (m/m)</label><input type="number" id="ew-sx" step="0.005" value="0.00"/></div>
+              <div class="form-group"><label for="ew-sy">Slope Y (m/m)</label><input type="number" id="ew-sy" step="0.005" value="0.00"/></div>
+              <div class="form-group"><label for="ew-swell">Swell Factor (Bank→Loose)</label><input type="number" id="ew-swell" step="0.02" value="1.15"/></div>
+              <div class="form-group"><label for="ew-shrink">Shrinkage Factor (Bank→Comp)</label><input type="number" id="ew-shrink" step="0.02" value="0.90"/></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+              <button type="button" class="btn btn-success btn-sm" id="ew-run-btn">⛰️ Generate Contours &amp; Earthwork Volumes</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ew-add-pt">➕ Add Spot Level</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ew-sample-btn">Load Undulating Site Grid</button>
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom:14px">
+              <div class="kpi-card red"><div class="kpi-label">Cut Volume (Bank)</div><div class="kpi-val" id="ew-kpi-cut">—</div></div>
+              <div class="kpi-card"><div class="kpi-label">Fill Volume (Compacted)</div><div class="kpi-val" id="ew-kpi-fill">—</div></div>
+              <div class="kpi-card green"><div class="kpi-label">Net Earthwork Balance</div><div class="kpi-val" id="ew-kpi-net">—</div></div>
+              <div class="kpi-card orange"><div class="kpi-label">Ground RL Range / Area</div><div class="kpi-val" id="ew-kpi-range">—</div></div>
+            </div>
+
+            <div class="studio-body studio-body-auto">
+              <div class="studio-canvas-wrap" style="padding:10px">
+                <canvas id="ew-canvas" width="700" height="400" style="width:100%;height:400px" aria-label="Contour Map and Cut Fill Elevation Heatmap"></canvas>
+              </div>
+              <aside class="studio-sidebar studio-sidebar-table">
+                <h4>Spot Levels / Total Station Points (<span id="ew-pts-count">0</span>)</h4>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Survey Spot Level Points" style="max-block-size:340px">
+                  <table class="suite-table" style="font-size:0.76rem">
+                    <thead><tr><th scope="col">ID</th><th scope="col">E (m)</th><th scope="col">N (m)</th><th scope="col">RL (m)</th><th scope="col"></th></tr></thead>
+                    <tbody id="ew-pts-body"></tbody>
+                  </table>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 4: COGO & Polar Stadia Calculator -->
+          <div id="surv-sub-cogo" hidden>
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px">
+              <form id="cogo-inv-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+                <div class="card-header"><h4>1. Inverse Problem (Coords → Bearing &amp; Distance)</h4></div>
+                <div class="card-body">
+                  <div class="form-grid-compact" style="margin-bottom:12px">
+                    <div class="form-group"><label for="inv-e1">From E1 (m)</label><input type="number" id="inv-e1" step="0.01" value="1000"/></div>
+                    <div class="form-group"><label for="inv-n1">From N1 (m)</label><input type="number" id="inv-n1" step="0.01" value="1000"/></div>
+                    <div class="form-group"><label for="inv-z1">From RL1 (m)</label><input type="number" id="inv-z1" step="0.01" value="100"/></div>
+                    <div class="form-group"><label for="inv-e2">To E2 (m)</label><input type="number" id="inv-e2" step="0.01" value="1065"/></div>
+                    <div class="form-group"><label for="inv-n2">To N2 (m)</label><input type="number" id="inv-n2" step="0.01" value="1042"/></div>
+                    <div class="form-group"><label for="inv-z2">To RL2 (m)</label><input type="number" id="inv-z2" step="0.01" value="102.4"/></div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">Compute Bearing &amp; Distance</button>
+                  <div id="cogo-inv-out" class="alert alert-info" style="margin-top:12px" hidden></div>
+                </div>
+              </form>
+
+              <form id="cogo-polar-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+                <div class="card-header"><h4>2. Total Station Polar Stadia Reduction</h4></div>
+                <div class="card-body">
+                  <div class="form-grid-compact" style="margin-bottom:10px">
+                    <div class="form-group"><label for="pol-e">Stn E (m)</label><input type="number" id="pol-e" step="0.01" value="1000"/></div>
+                    <div class="form-group"><label for="pol-n">Stn N (m)</label><input type="number" id="pol-n" step="0.01" value="1000"/></div>
+                    <div class="form-group"><label for="pol-rl">Stn RL (m)</label><input type="number" id="pol-rl" step="0.01" value="100"/></div>
+                    <div class="form-group"><label for="pol-hi">Inst Ht HI</label><input type="number" id="pol-hi" step="0.01" value="1.52"/></div>
+                    <div class="form-group"><label for="pol-ht">Target HT</label><input type="number" id="pol-ht" step="0.01" value="1.50"/></div>
+                    <div class="form-group"><label for="pol-sd">Slope Dist (m)</label><input type="number" id="pol-sd" step="0.01" value="84.5"/></div>
+                    <div class="form-group"><label for="pol-brg">Azimuth / WCB</label><input type="text" id="pol-brg" value="052°30'00&quot;"/></div>
+                    <div class="form-group"><label for="pol-va">Vert / Zenith Ang</label><input type="text" id="pol-va" value="04°15'00&quot;"/></div>
+                    <div class="form-group"><label for="pol-vmode">Angle Mode</label>
+                      <select id="pol-vmode"><option value="vertical" selected>Vertical Elev Angle</option><option value="zenith">Zenith (90°=Horiz)</option></select>
+                    </div>
+                  </div>
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;margin-bottom:10px"><input type="checkbox" id="pol-ccr" style="width:auto"/> Apply Curvature &amp; Refraction Correction</label><br/>
+                  <button type="submit" class="btn btn-success btn-sm">Compute Target (E, N, RL)</button>
+                  <div id="cogo-polar-out" class="alert alert-success" style="margin-top:12px" hidden></div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 8: SPECIALIZED ENGINEERING (Geotech, Hydraulics, Highway, Physics)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-specialized" class="suite-panel" role="tabpanel" aria-labelledby="tab-specialized" hidden>
+    <div class="panel-inner-wide">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🛣️</span> Specialized Civil Engineering Suite</h3>
+          <span class="hero-badge">IS-6403 Geotech · Manning/CPHEEO · IRC:37/73 · ECBC/NBC-2016</span>
+        </div>
+        <div class="card-body">
+          <div class="subtool-bar" role="toolbar" aria-label="Specialized Engineering Disciplines" style="margin-bottom:16px">
+            <button type="button" class="subtool-btn active" aria-pressed="true" data-spec-sub="geotech">🪨 Geotech &amp; Retaining Wall</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-spec-sub="hydraulics">💧 Hydraulics &amp; WTP/STP</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-spec-sub="highway">🛣️ Highway &amp; IRC:37</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-spec-sub="physics">🌬️ Building Physics &amp; Vent</button>
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-primary btn-sm" id="spec-pdf-btn">📄 Export Calculations .PDF</button>
+          </div>
+
+          <div id="spec-sub-geotech">
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px">
+              <form id="geo-sbc-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+                <div class="card-header"><h4>1. Shallow Foundation Bearing Capacity (IS 6403:1981)</h4></div>
+                <div class="card-body">
+                  <div class="form-grid-compact" style="margin-bottom:10px">
+                    <div class="form-group"><label for="geo-shape">Footing Shape</label>
+                      <select id="geo-shape"><option value="square" selected>Square</option><option value="rectangle">Rectangular</option><option value="strip">Strip</option><option value="circle">Circular</option></select>
+                    </div>
+                    <div class="form-group"><label for="geo-b">Width B (m)</label><input type="number" id="geo-b" step="0.1" value="2.0"/></div>
+                    <div class="form-group"><label for="geo-l">Length L (m)</label><input type="number" id="geo-l" step="0.1" value="2.0"/></div>
+                    <div class="form-group"><label for="geo-df">Depth Df (m)</label><input type="number" id="geo-df" step="0.1" value="1.5"/></div>
+                    <div class="form-group"><label for="geo-dw">Water Table Dw (m)</label><input type="number" id="geo-dw" step="0.1" value="4.0"/></div>
+                    <div class="form-group"><label for="geo-c">Cohesion c (kPa)</label><input type="number" id="geo-c" step="1" value="15"/></div>
+                    <div class="form-group"><label for="geo-phi">Friction φ (deg)</label><input type="number" id="geo-phi" step="0.5" value="28"/></div>
+                    <div class="form-group"><label for="geo-gamma">Unit Wt γ (kN/m³)</label><input type="number" id="geo-gamma" step="0.5" value="18"/></div>
+                    <div class="form-group"><label for="geo-fos">Safety Factor</label><input type="number" id="geo-fos" step="0.1" value="2.5"/></div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">Compute Bearing Capacity</button>
+                  <div id="geo-sbc-out" class="alert alert-success" hidden style="margin-top:10px"></div>
+                  <div id="geo-sbc-warn" class="alert alert-info" hidden style="margin-top:8px"></div>
+                </div>
+              </form>
+
+              <form id="rw-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+                <div class="card-header"><h4>2. Cantilever Retaining Wall Stability (Rankine)</h4></div>
+                <div class="card-body">
+                  <div class="form-grid-compact" style="margin-bottom:10px">
+                    <div class="form-group"><label for="rw-h">Retained H (m)</label><input type="number" id="rw-h" step="0.1" value="4.0"/></div>
+                    <div class="form-group"><label for="rw-b">Base B (m)</label><input type="number" id="rw-b" step="0.1" value="2.6"/></div>
+                    <div class="form-group"><label for="rw-toe">Toe Width (m)</label><input type="number" id="rw-toe" step="0.1" value="0.6"/></div>
+                    <div class="form-group"><label for="rw-phi">Backfill φ (deg)</label><input type="number" id="rw-phi" step="0.5" value="30"/></div>
+                    <div class="form-group"><label for="rw-gamma">Backfill γ (kN/m³)</label><input type="number" id="rw-gamma" step="0.5" value="18"/></div>
+                    <div class="form-group"><label for="rw-sur">Surcharge (kPa)</label><input type="number" id="rw-sur" step="1" value="10"/></div>
+                    <div class="form-group"><label for="rw-sbc">Safe SBC (kPa)</label><input type="number" id="rw-sbc" step="10" value="180"/></div>
+                  </div>
+                  <button type="submit" class="btn btn-success btn-sm">Check Overturning, Sliding &amp; Bearing</button>
+                  <div id="rw-out" class="alert alert-info" hidden style="margin-top:10px"></div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div id="spec-sub-hydraulics" hidden>
+            <form id="hyd-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+              <div class="card-header"><h4>Manning Drain Sizing, Rational Stormwater Runoff &amp; CPHEEO WTP/STP Design</h4></div>
+              <div class="card-body">
+                <div class="form-grid" style="margin-bottom:12px">
+                  <div class="form-group"><label for="hyd-shape">Drain Section</label>
+                    <select id="hyd-shape"><option value="trapezoidal" selected>Trapezoidal Open Channel</option><option value="rectangular">Rectangular Channel</option><option value="circular">Circular Storm Pipe</option></select>
+                  </div>
+                  <div class="form-group"><label for="hyd-w">Bed Width b (m)</label><input type="number" id="hyd-w" step="0.1" value="1.2"/></div>
+                  <div class="form-group"><label for="hyd-y">Flow Depth y (m)</label><input type="number" id="hyd-y" step="0.05" value="0.8"/></div>
+                  <div class="form-group"><label for="hyd-z">Side Slope z (zH:1V)</label><input type="number" id="hyd-z" step="0.1" value="1.0"/></div>
+                  <div class="form-group"><label for="hyd-dia">Pipe Dia (if Circular)</label><input type="number" id="hyd-dia" step="0.05" value="0.9"/></div>
+                  <div class="form-group"><label for="hyd-n">Manning n</label><input type="number" id="hyd-n" step="0.001" value="0.015"/></div>
+                  <div class="form-group"><label for="hyd-s">Bed Slope S (m/m)</label><input type="number" id="hyd-s" step="0.0005" value="0.002"/></div>
+                  <div class="form-group"><label for="hyd-c">Runoff Coeff C</label><input type="number" id="hyd-c" step="0.05" value="0.65"/></div>
+                  <div class="form-group"><label for="hyd-i">Rainfall Intensity (mm/hr)</label><input type="number" id="hyd-i" step="5" value="75"/></div>
+                  <div class="form-group"><label for="hyd-area">Catchment (Hectares)</label><input type="number" id="hyd-area" step="0.5" value="12"/></div>
+                  <div class="form-group"><label for="hyd-mld">WTP/STP Flow (MLD)</label><input type="number" id="hyd-mld" step="1" value="10"/></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Compute Hydraulics &amp; Plant Sizing</button>
+                <div id="hyd-out" class="alert alert-success" hidden style="margin-top:12px"></div>
+                <div id="hyd-warn" class="alert alert-info" hidden style="margin-top:8px"></div>
+              </div>
+            </form>
+          </div>
+
+          <div id="spec-sub-highway" hidden>
+            <form id="hwy-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+              <div class="card-header"><h4>Highway Geometric Design (IRC:73) &amp; Flexible Pavement Crust (IRC:37-2018)</h4></div>
+              <div class="card-body">
+                <div class="form-grid" style="margin-bottom:12px">
+                  <div class="form-group"><label for="hwy-v">Design Speed V (km/h)</label><input type="number" id="hwy-v" step="5" value="80"/></div>
+                  <div class="form-group"><label for="hwy-r">Curve Radius R (m)</label><input type="number" id="hwy-r" step="10" value="250"/></div>
+                  <div class="form-group"><label for="hwy-delta">Deflection Angle Δ (°)</label><input type="number" id="hwy-delta" step="1" value="36"/></div>
+                  <div class="form-group"><label for="hwy-grade">Longitudinal Grade (%)</label><input type="number" id="hwy-grade" step="0.5" value="2.0"/></div>
+                  <div class="form-group"><label for="hwy-cvpd">Commercial Veh/Day (A)</label><input type="number" id="hwy-cvpd" step="50" value="1200"/></div>
+                  <div class="form-group"><label for="hwy-growth">Annual Growth Rate (%)</label><input type="number" id="hwy-growth" step="0.5" value="5.0"/></div>
+                  <div class="form-group"><label for="hwy-life">Design Life (Years)</label><input type="number" id="hwy-life" step="1" value="15"/></div>
+                  <div class="form-group"><label for="hwy-cbr">Subgrade CBR (%)</label><input type="number" id="hwy-cbr" step="0.5" value="8.0"/></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Compute Highway Geometry &amp; MSA Pavement</button>
+                <div id="hwy-out" class="alert alert-success" hidden style="margin-top:12px"></div>
+                <div id="hwy-warn" class="alert alert-info" hidden style="margin-top:8px"></div>
+              </div>
+            </form>
+          </div>
+
+          <div id="spec-sub-physics" hidden>
+            <form id="phy-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+              <div class="card-header"><h4>Building Physics, ECBC Thermal U-Value &amp; NBC-2016 Ventilation Check</h4></div>
+              <div class="card-body">
+                <div class="form-grid" style="margin-bottom:12px">
+                  <div class="form-group"><label for="phy-wall-mm">Wall Core Thk (mm)</label><input type="number" id="phy-wall-mm" value="230"/></div>
+                  <div class="form-group"><label for="phy-k">Wall Thermal k (W/mK)</label><input type="number" id="phy-k" step="0.02" value="0.81"/></div>
+                  <div class="form-group"><label for="phy-insul-mm">Insulation Thk (mm)</label><input type="number" id="phy-insul-mm" value="25"/></div>
+                  <div class="form-group"><label for="phy-area">Room Floor Area (m²)</label><input type="number" id="phy-area" step="1" value="24"/></div>
+                  <div class="form-group"><label for="phy-h">Ceiling Height (m)</label><input type="number" id="phy-h" step="0.1" value="3.0"/></div>
+                  <div class="form-group"><label for="phy-win">Window Area (m²)</label><input type="number" id="phy-win" step="0.5" value="4.5"/></div>
+                  <div class="form-group"><label for="phy-facade">Gross Facade Area (m²)</label><input type="number" id="phy-facade" step="1" value="18"/></div>
+                  <div class="form-group"><label for="phy-ach">Target Air Changes (ACH)</label><input type="number" id="phy-ach" step="0.5" value="4"/></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Evaluate Thermal &amp; Ventilation Compliance</button>
+                <div id="phy-out" class="alert alert-success" hidden style="margin-top:12px"></div>
+                <div id="phy-warn" class="alert alert-info" hidden style="margin-top:8px"></div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 9: INDIAN CONSTRUCTION ECOSYSTEM (DSR/SOR, GST, Tenders, RERA, Codes)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-indian-codes" class="suite-panel" role="tabpanel" aria-labelledby="tab-indian-codes" hidden>
+    <div class="panel-inner-wide">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🇮🇳</span> Indian Construction Ecosystem — CPWD DSR, State SOR, GST, Tendering &amp; RERA</h3>
+          <span class="hero-badge">IS Codes · CPWD DSR · MoRTH · Works GST · RERA 70/30</span>
+        </div>
+        <div class="card-body">
+          <div class="subtool-bar" role="toolbar" aria-label="Indian Ecosystem Sections" style="margin-bottom:16px">
+            <button type="button" class="subtool-btn active" aria-pressed="true" data-ind-sub="dsr">📊 CPWD DSR &amp; State SOR</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-ind-sub="tender">🧾 GST, Tendering &amp; RERA</button>
+            <button type="button" class="subtool-btn" aria-pressed="false" data-ind-sub="codes">📚 IS Code Editions &amp; MoRTH</button>
+          </div>
+
+          <div id="ind-sub-dsr">
+            <div class="form-grid" style="margin-bottom:12px">
+              <div class="form-group"><label for="ind-state-select">Compare State PWD / SSR Schedule</label><select id="ind-state-select"></select></div>
+              <div class="form-group"><label for="ind-cost-index">Local Cost Index Adjustment (%)</label><input type="number" id="ind-cost-index" step="0.5" value="0"/></div>
+              <div class="form-group" style="justify-content:flex-end;flex-direction:row;align-items:flex-end;gap:8px">
+                <button type="button" class="btn btn-primary btn-sm" id="ind-dsr-run">🔄 Recalculate Rate Schedule</button>
+                <button type="button" class="btn btn-success btn-sm" id="ind-dsr-xlsx">⬇️ Export .XLSX</button>
+              </div>
+            </div>
+            <div class="kpi-grid" style="margin-bottom:14px">
+              <div class="kpi-card"><div class="kpi-label">CPWD DSR Base Total</div><div class="kpi-val" id="ind-kpi-cpwd">—</div></div>
+              <div class="kpi-card green"><div class="kpi-label">State SOR Total</div><div class="kpi-val" id="ind-kpi-state">—</div></div>
+              <div class="kpi-card orange"><div class="kpi-label">Regional Variance</div><div class="kpi-val" id="ind-kpi-var">—</div></div>
+              <div class="kpi-card purple"><div class="kpi-label">Applied Multiplier</div><div class="kpi-val" id="ind-kpi-mult">—</div></div>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="CPWD DSR and State SOR Rate Analysis">
+              <table class="suite-table">
+                <caption>Itemized Rate Analysis (Material + Labour + Machinery + 15% CPOH)</caption>
+                <thead><tr><th scope="col">Code</th><th scope="col">Description</th><th scope="col">Unit</th><th scope="col">Qty</th><th scope="col">Material</th><th scope="col">Labour</th><th scope="col">Machinery</th><th scope="col">15% CPOH</th><th scope="col">CPWD Rate</th><th scope="col">State Rate</th><th scope="col">Amount (INR)</th></tr></thead>
+                <tbody id="ind-dsr-body"></tbody>
+              </table>
+            </div>
+            <div id="ind-dsr-disclaimer" style="font-size:0.78rem;color:var(--muted);margin-top:8px"></div>
+          </div>
+
+          <div id="ind-sub-tender" hidden>
+            <form id="tnd-rera-form" class="card" style="box-shadow:none;border:1px solid var(--border)">
+              <div class="card-header"><h4>Works Contract GST (SAC 9954), CPWD Tender Variance, RA Bill &amp; RERA 70/30 Escrow</h4></div>
+              <div class="card-body">
+                <div class="form-grid" style="margin-bottom:12px">
+                  <div class="form-group"><label for="tnd-est">Engineer's Estimate (₹)</label><input type="number" id="tnd-est" step="10000" value="10000000"/></div>
+                  <div class="form-group"><label for="tnd-bid">Contractor L1 Quote (₹)</label><input type="number" id="tnd-bid" step="10000" value="9450000"/></div>
+                  <div class="form-group"><label for="tnd-gst">Works Contract GST</label>
+                    <select id="tnd-gst"><option value="18" selected>18% Standard Works (SAC 9954)</option><option value="12">12% Affordable / Govt Specified</option></select>
+                  </div>
+                  <div class="form-group"><label for="tnd-ra">Running Account (RA) Bill Gross (₹)</label><input type="number" id="tnd-ra" step="10000" value="2500000"/></div>
+                  <div class="form-group" style="justify-content:flex-end">
+                    <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="tnd-govt" checked/> Govt/PSU 2% GST-TDS Deductor</label>
+                  </div>
+                  <div class="form-group"><label for="rera-coll">RERA Buyer Collections (₹)</label><input type="number" id="rera-coll" step="50000" value="50000000"/></div>
+                  <div class="form-group"><label for="rera-total">RERA Est Project Cost (₹)</label><input type="number" id="rera-total" step="50000" value="80000000"/></div>
+                  <div class="form-group"><label for="rera-land">Land Cost Incurred (₹)</label><input type="number" id="rera-land" step="50000" value="20000000"/></div>
+                  <div class="form-group"><label for="rera-pct">Certified Construction %</label><input type="number" id="rera-pct" min="0" max="100" value="45"/></div>
+                  <div class="form-group"><label for="rera-drawn">Already Withdrawn (₹)</label><input type="number" id="rera-drawn" step="50000" value="32000000"/></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Compute Tender, RA Bill &amp; RERA Escrow Limits</button>
+                <div id="tnd-out" class="alert alert-info" hidden style="margin-top:12px"></div>
+              </div>
+            </form>
+          </div>
+
+          <div id="ind-sub-codes" hidden>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Indian Standard Code Editions" style="margin-bottom:16px">
+              <table class="suite-table">
+                <caption>Version-Tracked Indian Standard Engineering Codes</caption>
+                <thead><tr><th scope="col">Standard Code</th><th scope="col">Tracked Edition / Status</th><th scope="col">Design Scope &amp; Reference Basis</th></tr></thead>
+                <tbody id="ind-codes-body"></tbody>
+              </table>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="MoRTH 5th Revision Highway Specifications">
+              <table class="suite-table">
+                <caption>MoRTH (5th Revision) Highway Quality &amp; Compaction Tolerances</caption>
+                <thead><tr><th scope="col">Clause</th><th scope="col">Highway Layer</th><th scope="col">Specification &amp; Field QA Requirement</th></tr></thead>
+                <tbody id="ind-morth-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 10: AI ENGINEERING ASSISTANT (5-Key Balanced Gemini Copilot)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-ai" class="suite-panel" role="tabpanel" aria-labelledby="tab-ai" hidden>
+    <div class="panel-inner">
+      <div class="card">
+        <div class="card-header">
+          <h3><span>🤖</span> BUILDX — Civil Engineering AI Assistant</h3>
+          <span class="hero-badge">IS-456 · IS-800 · IS-1893 · NBC-2016 · CPWD DSR</span>
+        </div>
+        <div class="card-body">
+          <div id="ai-balancer-strip" class="alert alert-info" style="margin-bottom:14px">
+            Loading 5-key alternating Gemini balancer status…
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+            <button type="button" class="subtool-btn" data-ai-chip="Explain IS-456:2000 minimum clear cover, minimum steel percentage, and shear stirrup spacing for residential beams and columns.">IS-456 Detailing Rules</button>
+            <button type="button" class="subtool-btn" data-ai-chip="Design a nominal/standard M25 concrete mix (cement bags, sand, 20mm aggregate, water-cement ratio) per IS-10262 for 1 m³.">M25 Mix Design (1 m³)</button>
+            <button type="button" class="subtool-btn" data-ai-chip="Generate a comprehensive Concrete Pour Card & Pre-Pour Inspection Checklist for slab casting on site.">Concrete Pour Checklist</button>
+            <button type="button" class="subtool-btn" data-ai-chip="Explain NBC-2016 minimum room sizes, ceiling heights, and natural ventilation requirements for residential buildings.">NBC-2016 Room Norms</button>
+            <button type="button" class="subtool-btn" data-ai-chip="Derive the Bar Bending Schedule (BBS) cutting length formula for a rectangular beam stirrup and cranked slab bar per IS-2502.">BBS Cutting Length Formula</button>
+          </div>
+
+          <div id="ai-chat-history-bar" class="ai-history-bar">
+            <div style="display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:0;flex-wrap:wrap">
+              <span id="ai-cloud-sync-pill" class="status-pill status-info">Guest Session</span>
+              <select id="ai-session-select" aria-label="Saved AI conversations in Cloud Firestore" style="flex:1 1 160px;min-width:0">
+                <option value="">— Current Chat Session —</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" id="ai-new-chat-btn" class="btn btn-outline btn-sm">➕ New Chat</button>
+              <button type="button" id="ai-del-chat-btn" class="btn btn-danger-soft btn-sm" title="Delete active saved chat">🗑️</button>
+              <button type="button" class="btn btn-outline btn-sm" data-open-cloud-history="chats">☁️ All History</button>
+            </div>
+          </div>
+
+          <div id="ai-chat-log" class="ai-chat-log">
+            <div class="ai-chat-welcome">
+              <strong>🤖 Civil Engineering Copilot Ready.</strong> Ask any civil engineering question, attach your active <strong>CAD / 3D BIM / FEA / Estimate / Schedule</strong> context, or upload a blueprint/site photo for AI inspection.
+              <div style="font-size:0.76rem;color:var(--muted);margin-top:6px">Note: AI outputs are preliminary engineering guidance and must be verified by a licensed Civil/Structural Engineer before construction.</div>
+            </div>
+          </div>
+
+          <form id="ai-chat-form" style="display:flex;flex-direction:column;gap:10px">
+            <div class="form-grid" style="margin-bottom:0">
+              <div class="form-group">
+                <label for="ai-attach-context">Attach Active Workspace Data</label>
+                <select id="ai-attach-context">
+                  <option value="none" selected>No workspace attachment (General Q&amp;A)</option>
+                  <option value="drawing">📐 2D CAD Drawing Plan &amp; Takeoff</option>
+                  <option value="modeling">🏗️ 3D BIM &amp; IS-456 Design Results</option>
+                  <option value="structural">🔬 STAAD.Pro FEA &amp; ETABS Results</option>
+                  <option value="planning">📅 CPM Schedule &amp; Cashflow</option>
+                  <option value="estimation">📊 Last Quick Estimate &amp; BOQ</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ai-image-input">Optional Blueprint / Site Photo <span class="hint">(PNG, JPG, WEBP)</span></label>
+                <input type="file" id="ai-image-input" accept="image/png,image/jpeg,image/webp"/>
+                <span id="ai-img-label" style="font-size:0.75rem;color:var(--secondary)"></span>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <input type="text" id="ai-prompt-input" placeholder="Ask about IS-456, BOQ rates, BMD/SFD, foundation bearing, site safety, or uploaded drawing…" style="flex:1;min-width:min(220px,100%)"/>
+              <button type="submit" class="btn btn-primary">🚀 Send to AI</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════
+       TAB 11: ABOUT BUILDX & USER FEEDBACK PORTAL (Firebase Auth + Firestore)
+       ══════════════════════════════════════════════════════════════════════════ -->
+  <section id="panel-about" class="suite-panel" role="tabpanel" aria-labelledby="tab-about" {% if (initial_tab|default('estimation')) != 'about' %}hidden{% else %}tabindex="0"{% endif %}>
+    <div class="panel-inner-wide">
+      <!-- About Hero Banner -->
+      <div class="est-hero" style="margin-bottom:20px">
+        <div>
+          <h2>About BUILDX — Open Civil Engineering Ecosystem</h2>
+          <p><strong>BUILDX</strong> is built on one core principle: <em>essential civil engineering software and knowledge should never be locked behind expensive subscriptions.</em> From 2D AutoCAD-style drafting and 3D BIM/Open IFC modeling to STAAD/ETABS structural analysis, MS Project/Asta scheduling, Site QA/HIRA, Surveying, Geotech, Hydraulics, Roads, and CPWD DSR estimation—every module is free to use in one unified dashboard.</p>
+          <div class="badge-row">
+            <span class="hero-badge">100% Free Core Modules</span>
+            <span class="hero-badge">No Subscription Paywalls</span>
+            <span class="hero-badge">IS-456 · IS-800 · IS-1893 · IS-6403 · IRC:37 · NBC-2016</span>
+            <span class="hero-badge">Firebase Auth &amp; Firestore Feedback Ready</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.selectSuiteTab?.('tab-drawing')">📐 Launch 2D CAD</button>
+          <button type="button" class="btn btn-success btn-sm" onclick="window.selectSuiteTab?.('tab-structural')">🔬 Structural Analysis</button>
+          <button type="button" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)" onclick="document.getElementById('fb-title')?.focus()">💬 Leave Feedback</button>
+        </div>
+      </div>
+
+      <!-- Audience & Capability Overview Grid -->
+      <div class="kpi-grid" style="margin-bottom:20px">
+        <div class="kpi-card">
+          <div class="kpi-label">Design &amp; Modeling</div>
+          <div class="kpi-val" style="font-size:1.05rem">2D CAD · 3D BIM · Open .IFC</div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:6px">AutoCAD commands, DXF/PDF export, Push/Pull 3D, IS-2502 BBS, Clash Check, 4D/5D sync &amp; STEP `.ifc` import/export.</p>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Analysis &amp; Costing</div>
+          <div class="kpi-val" style="font-size:1.05rem">3D FEA · BOQ · CPWD DSR</div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:6px">Exact matrix 2D/3D frame &amp; modal ETABS dynamics, ML + IS-456 BOQs, State SOR comparison, GST, Tenders &amp; RERA 70/30.</p>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-label">Execution &amp; Field Ops</div>
+          <div class="kpi-val" style="font-size:1.05rem">CPM/Asta · DPR/RFI · Survey</div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:6px">SS/FF CPM + PERT + EVM + Line of Balance, DPR/NCR/Cube QA &amp; HIRA safety, Bowditch traverse, RL &amp; Cut/Fill contours.</p>
+        </div>
+        <div class="kpi-card purple">
+          <div class="kpi-label">Engineering Verification</div>
+          <div class="kpi-val" style="font-size:1.05rem">Documented &amp; Tested</div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:6px">Every formula states assumptions, units &amp; code limits. BUILDX assists engineers and does not replace licensed engineering approval.</p>
+        </div>
+      </div>
+
+      <!-- Firebase Auth + Feedback Form + Community Feed -->
+      <div class="split-auth-grid">
+        <!-- Left: Firebase Auth Card -->
+        <div class="card">
+          <div class="card-header">
+            <h3><span>🔐</span> BUILDX Account — Sign In / Create Account</h3>
+            <span id="fb-conn-pill" class="hero-badge">buildx-32ba8</span>
+          </div>
+          <div class="card-body">
+            {{ firebase_auth_widget('about') }}
+          </div>
+        </div>
+
+        <!-- Right: Feedback Submission Form -->
+        <div class="card">
+          <div class="card-header">
+            <h3 id="fb-form-title-lbl"><span>💬</span> Submit Feedback &amp; Feature Requests</h3>
+            <span class="hero-badge">Stored in Cloud Firestore</span>
+          </div>
+          <div class="card-body">
+            <form id="fb-submit-form" aria-labelledby="fb-form-title-lbl" style="display:flex;flex-direction:column;gap:12px">
+              <div id="fb-form-status" class="alert alert-info" role="status" aria-live="polite" hidden></div>
+              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:0">
+                <div class="form-group">
+                  <label for="fb-category">Feedback Category</label>
+                  <select id="fb-category" required>
+                    <option value="Feature Request" selected>Feature Request</option>
+                    <option value="Bug Report">Bug Report</option>
+                    <option value="Calculation Accuracy">Calculation Accuracy</option>
+                    <option value="UI/UX">UI / UX Improvement</option>
+                    <option value="Praise">General Appreciation</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="fb-module">BUILDX Department</label>
+                  <select id="fb-module" required>
+                    <option value="General">General Platform</option>
+                    <option value="Estimation">Estimation &amp; BOQ</option>
+                    <option value="Drawing">Drawing (2D CAD)</option>
+                    <option value="Modeling">Modeling (3D BIM / IFC)</option>
+                    <option value="Structural Analysis">Structural Analysis (STAAD/ETABS)</option>
+                    <option value="Planning">Planning (MS Project / Asta)</option>
+                    <option value="Site Ops">Site Ops (DPR/RFI/NCR)</option>
+                    <option value="Surveying">Surveying &amp; Cut/Fill</option>
+                    <option value="Specialized">Specialized (Geo/Hyd/Roads)</option>
+                    <option value="Indian Codes">Indian Standards &amp; DSR</option>
+                    <option value="AI Assistant">AI Assistant</option>
+                  </select>
+                </div>
+              </div>
+
+              <fieldset style="border:1px solid var(--border);border-radius:8px;padding:8px 12px">
+                <legend style="font-size:0.8rem;font-weight:700;padding:0 6px">Experience Rating</legend>
+                <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.84rem">
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="fb-rating" value="5" checked/> ★★★★★ (5)</label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="fb-rating" value="4"/> ★★★★ (4)</label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="fb-rating" value="3"/> ★★★ (3)</label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="fb-rating" value="2"/> ★★ (2)</label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="fb-rating" value="1"/> ★ (1)</label>
+                </div>
+              </fieldset>
+
+              <div class="form-group">
+                <label for="fb-title">Feedback Summary / Headline</label>
+                <input type="text" id="fb-title" minlength="3" maxlength="120" required placeholder="e.g. Add IS-3370 circular water tank design or improve DXF hatch speed"/>
+              </div>
+              <div class="form-group">
+                <label for="fb-message">Detailed Feedback <span class="hint">(steps to reproduce, formula suggestion, or improvement request)</span></label>
+                <textarea id="fb-message" rows="3" minlength="5" maxlength="2000" required placeholder="Describe what worked well, what issue occurred, or what civil engineering workflow BUILDX should add next…"></textarea>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <button type="submit" id="fb-submit-btn" class="btn btn-primary">🚀 Submit Feedback to Firebase</button>
+                <span id="fb-submit-hint" style="font-size:0.78rem;color:var(--muted)">Sign in on the left card first to publish feedback to Firestore.</span>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Community Feedback Feed -->
+      <div class="card">
+        <div class="card-header">
+          <h3><span>📋</span> Community Feedback &amp; Feature Board (Cloud Firestore)</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select id="fb-filter-scope" aria-label="Filter feedback scope" style="padding:4px 8px;border-radius:6px;font-size:0.8rem">
+              <option value="all" selected>All Signed-In Users</option>
+              <option value="mine">My Submissions Only</option>
+            </select>
+            <select id="fb-filter-cat" aria-label="Filter feedback category" style="padding:4px 8px;border-radius:6px;font-size:0.8rem">
+              <option value="all" selected>All Categories</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="Bug Report">Bug Report</option>
+              <option value="Calculation Accuracy">Calculation Accuracy</option>
+              <option value="UI/UX">UI / UX Improvement</option>
+              <option value="Praise">General Appreciation</option>
+            </select>
+            <button type="button" id="fb-refresh-btn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="kpi-grid" style="margin-bottom:14px">
+            <div class="kpi-card"><div class="kpi-label">Total Feedback</div><div class="kpi-val" id="fb-kpi-total">0</div></div>
+            <div class="kpi-card green"><div class="kpi-label">Average Rating</div><div class="kpi-val" id="fb-kpi-rating">—</div></div>
+            <div class="kpi-card purple"><div class="kpi-label">Feature Requests</div><div class="kpi-val" id="fb-kpi-features">0</div></div>
+            <div class="kpi-card orange"><div class="kpi-label">Bug Reports</div><div class="kpi-val" id="fb-kpi-bugs">0</div></div>
+          </div>
+          <div id="fb-feed-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px">
+            <div class="alert alert-info">Sign in with Firebase Auth above to load and publish community feedback in Cloud Firestore.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Shared In-Module AI Review Dialog -->
+<dialog id="ai-review-dialog" class="suite-dialog" closedby="any" aria-labelledby="ai-review-title">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h4 id="ai-review-title">✨ AI Engineering Review</h4>
+      <button type="button" class="dialog-close" onclick="document.getElementById('ai-review-dialog').close()" aria-label="Close AI review dialog">×</button>
+    </div>
+    <div id="ai-review-body" style="flex:1;overflow:auto;padding:20px"></div>
+  </div>
+</dialog>
+
+<!-- Native Modal Dialog for UltraTech Calculator -->
+<dialog id="ultratech-dialog" class="suite-dialog" closedby="any" aria-labelledby="ultratech-dialog-title">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h4 id="ultratech-dialog-title">🏗️ UltraTech Cement — Home Building Calculator</h4>
+      <button type="button" class="dialog-close" onclick="document.getElementById('ultratech-dialog').close()" aria-label="Close dialog">×</button>
+    </div>
+    <div style="flex:1">
+      <iframe id="ultratech-frame" src="" title="UltraTech Calculator" loading="lazy" style="width:100%;height:100%;border:none"></iframe>
+    </div>
+  </div>
+</dialog>
+
+<!-- Native Modal Dialog for BUILDX Sign In / Create Account (Google · Apple · Email · Phone OTP) -->
+<dialog id="auth-dialog" class="suite-dialog" style="inline-size:min(490px,95dvw);block-size:auto;max-block-size:92dvh" closedby="any" aria-labelledby="auth-dialog-title">
+  <div class="dialog-inner" style="max-block-size:92dvh">
+    <div class="dialog-head">
+      <h4 id="auth-dialog-title">👤 BUILDX — Sign In &amp; Create Account</h4>
+      <button type="button" class="dialog-close" onclick="document.getElementById('auth-dialog').close()" aria-label="Close auth dialog">×</button>
+    </div>
+    <div style="padding:18px 20px;overflow-y:auto">
+      {{ firebase_auth_widget('modal') }}
+
+      <details style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
+        <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;color:var(--muted)">Offline Local Workspace Account (SQLite Session)</summary>
+        <div style="padding-top:10px">
+          <div class="subtool-bar" style="margin-bottom:10px">
+            <button type="button" class="subtool-btn active" data-auth-mode="login">Local Sign In</button>
+            <button type="button" class="subtool-btn" data-auth-mode="register">Create Local Account</button>
+          </div>
+          <form id="auth-form" style="display:flex;flex-direction:column;gap:10px">
+            <input type="hidden" id="auth-mode" value="login"/>
+            <div id="auth-name-wrap" class="form-group" hidden>
+              <label for="auth-name">Full Name</label>
+              <input type="text" id="auth-name" placeholder="Er. Rajesh Sharma"/>
+            </div>
+            <div class="form-group">
+              <label for="auth-email">Email</label>
+              <input type="email" id="auth-email" required placeholder="engineer@example.com"/>
+            </div>
+            <div class="form-group">
+              <label for="auth-password">Password <span class="hint">(min 6 chars)</span></label>
+              <input type="password" id="auth-password" required minlength="6"/>
+            </div>
+            <div id="auth-msg" style="font-size:0.82rem;color:#dc2626"></div>
+            <div style="display:flex;gap:10px;justify-content:space-between;margin-top:4px">
+              <button type="submit" class="btn btn-primary btn-sm" style="flex:1">Continue Offline Auth</button>
+              <button type="button" id="auth-logout-btn" class="btn btn-outline btn-sm" hidden>Sign Out Local</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+  </div>
+</dialog>
+
+<!-- Essential 3D BIM Specifications Pop-Up Form (AI Pre-Filled) -->
+<dialog id="bim-ai-spec-dialog" class="suite-dialog" style="inline-size:min(680px,95dvw);block-size:auto;max-block-size:90dvh" closedby="any" aria-labelledby="bim-spec-title">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h4 id="bim-spec-title">✨ 3D BIM Essential Parameters — Confirm Before Build</h4>
+      <button type="button" class="dialog-close" onclick="document.getElementById('bim-ai-spec-dialog').close()" aria-label="Close 3D specs dialog">×</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:18px">
+      <div id="bim-spec-banner" class="alert alert-info" style="font-size:0.82rem;margin-bottom:12px"></div>
+      <form id="bim-spec-form" style="display:flex;flex-direction:column;gap:10px">
+        <div class="form-group">
+          <label for="spec-prompt">3D Instruction / Custom Additions</label>
+          <input type="text" id="spec-prompt" placeholder="Optional custom elements (e.g. front entrance canopy, mumty room, overhang)"/>
+        </div>
+        <div class="form-grid form-grid-compact">
+          <div class="form-group"><label for="spec-floors">Storeys (G+N)</label><input type="number" id="spec-floors" min="1" max="20" value="2" required/></div>
+          <div class="form-group"><label for="spec-floor-height">Floor Height (m)</label><input type="number" id="spec-floor-height" min="2.6" max="6.0" step="0.1" value="3.1" required/></div>
+          <div class="form-group"><label for="spec-wall-thk">Outer Wall Width (m)</label><input type="number" id="spec-wall-thk" min="0.08" max="0.60" step="0.005" value="0.23" required/></div>
+          <div class="form-group"><label for="spec-int-wall-thk">Inner Wall Width (m)</label><input type="number" id="spec-int-wall-thk" min="0.06" max="0.45" step="0.005" value="0.115" required/></div>
+          <div class="form-group"><label for="spec-slab-thk">Slab Thickness (m)</label><input type="number" id="spec-slab-thk" min="0.10" max="0.35" step="0.01" value="0.15" required/></div>
+          <div class="form-group"><label for="spec-plinth">Plinth Height (m)</label><input type="number" id="spec-plinth" min="0" max="1.8" step="0.05" value="0.45"/></div>
+          <div class="form-group"><label for="spec-parapet">Parapet Height (m)</label><input type="number" id="spec-parapet" min="0" max="1.8" step="0.05" value="0.90"/></div>
+          <div class="form-group"><label for="spec-door-h">Door Height (m)</label><input type="number" id="spec-door-h" min="1.8" max="3.0" step="0.05" value="2.10"/></div>
+          <div class="form-group"><label for="spec-win-sill">Window Sill (m)</label><input type="number" id="spec-win-sill" min="0.2" max="1.5" step="0.05" value="0.90"/></div>
+          <div class="form-group"><label for="spec-win-h">Window Height (m)</label><input type="number" id="spec-win-h" min="0.4" max="2.4" step="0.05" value="1.20"/></div>
+          <div class="form-group">
+            <label for="spec-roof">Roof Style</label>
+            <select id="spec-roof">
+              <option value="flat" selected>Flat RCC Terrace</option>
+              <option value="pitched">Sloped / Pitched Roof</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="spec-conc">Concrete Grade</label>
+            <select id="spec-conc">
+              <option value="M20">M20</option>
+              <option value="M25" selected>M25</option>
+              <option value="M30">M30</option>
+              <option value="M35">M35</option>
+            </select>
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="spec-use-2d" checked style="width:auto"/>
+          <span>Extrude active / uploaded 2D Drawing walls, doors &amp; windows into this 3D BIM model</span>
+        </label>
+        <div id="bim-spec-notes" style="font-size:0.78rem;color:var(--muted)"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('bim-ai-spec-dialog').close()">Cancel</button>
+          <button type="submit" id="bim-spec-submit" class="btn btn-primary">🚀 Build Full 3D BIM Model</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- Native Modal Dialog for Firebase Cloud Datastore (AI Chats, Uploads, History & Projects) -->
+<dialog id="cloud-history-dialog" class="suite-dialog" closedby="any" aria-labelledby="cloud-history-title">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0">
+        <h4 id="cloud-history-title">☁️ BUILDX Cloud Datastore (Firestore)</h4>
+        <span id="ch-sync-pill" class="hero-badge">Offline / Signed Out</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" id="ch-refresh-btn" class="btn btn-outline btn-sm">🔄 Sync</button>
+        <button type="button" class="dialog-close" onclick="document.getElementById('cloud-history-dialog').close()" aria-label="Close Cloud Datastore dialog">×</button>
+      </div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:16px">
+      <div id="ch-auth-banner" class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span>Sign in with Firebase (Google, Apple, Email, or Phone OTP) to automatically store AI prompts, responses, file uploads, and activity history cleanly in Cloud Firestore.</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('cloud-history-dialog').close();document.getElementById('auth-dialog')?.showModal();">👤 Sign In</button>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:12px">
+        <div class="kpi-card"><div class="kpi-label">Saved AI Chats</div><div class="kpi-val" id="ch-kpi-chats">0</div></div>
+        <div class="kpi-card green"><div class="kpi-label">User Uploads</div><div class="kpi-val" id="ch-kpi-uploads">0</div></div>
+        <div class="kpi-card orange"><div class="kpi-label">Activity History</div><div class="kpi-val" id="ch-kpi-history">0</div></div>
+        <div class="kpi-card purple"><div class="kpi-label">Cloud Projects</div><div class="kpi-val" id="ch-kpi-projects">0</div></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="subtool-bar" role="group" aria-label="Cloud Datastore Sections" style="margin-bottom:0;flex:1 1 280px">
+          <button type="button" class="subtool-btn active" aria-pressed="true" data-ch-tab="chats">💬 AI Chats</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-ch-tab="uploads">📤 Uploads</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-ch-tab="history">🕘 History</button>
+          <button type="button" class="subtool-btn" aria-pressed="false" data-ch-tab="projects">📁 Projects</button>
+        </div>
+        <input type="search" id="ch-search-input" placeholder="Filter chats, uploads, or modules…" aria-label="Filter cloud records" style="flex:1 1 190px;max-inline-size:280px"/>
+      </div>
+
+      <div id="ch-list-body" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </div>
+</dialog>
+
+<div id="cad-print-sheet" aria-hidden="true"></div>
+
+<div id="scroll-float-nav" class="scroll-float-nav" hidden aria-label="Vertical Scroll Controls">
+  <span id="scroll-dept-pill" class="scroll-dept-pill">01 · Estimation</span>
+  <button type="button" id="scroll-top-btn" class="btn btn-primary btn-sm" aria-label="Scroll back to top">⬆️ Top</button>
+  <button type="button" id="scroll-exit-tabs-btn" class="btn btn-outline btn-sm" aria-label="Switch back to Tab View">🗂️ Tabs</button>
+</div>
+
+<nav class="mobile-dock" aria-label="Quick Module Navigation">
+  <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-estimation">
+    <span aria-hidden="true">📊</span><span>Estimate</span>
+  </button>
+  <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-drawing">
+    <span aria-hidden="true">📐</span><span>CAD</span>
+  </button>
+  <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-modeling">
+    <span aria-hidden="true">🏗️</span><span>3D BIM</span>
+  </button>
+  <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-structural">
+    <span aria-hidden="true">🔬</span><span>FEA</span>
+  </button>
+  <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-ai">
+    <span aria-hidden="true">🤖</span><span>AI</span>
+  </button>
+  <button type="button" class="mobile-dock-btn" popovertarget="mobile-modules-popover" popovertargetaction="toggle" aria-controls="mobile-modules-popover">
+    <span aria-hidden="true">☰</span><span>All</span>
+  </button>
+</nav>
+
+<footer class="suite-footer">
+  <p>BUILDX — Free Open Civil Engineering Ecosystem &nbsp;·&nbsp; IS-456:2000 · NBC-2016 · CPWD DSR 2023 · ICE Carbon v3.0</p>
+  <p style="margin-top:4px;opacity:.8">Free for engineers, students, and builders worldwide · <a href="/about">About BUILDX &amp; Feedback</a> · <a href="/health">System Status</a> · <a href="/api/benchmarks" target="_blank">Benchmarks API</a></p>
+</footer>
+
+<script>window.__FIREBASE_CONFIG__ = {{ firebase_config | default({}, true) | tojson }};</script>
+<script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210h"></script>
+<script src="{{ url_for('static', filename='js/drawing-cad.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/planning-cpm.js') }}?v=20261209m"></script>
+<script src="{{ url_for('static', filename='js/structural-fea.js') }}?v=20261210d"></script>
+<script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/surveying.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/specialized-indian.js') }}?v=20261210a"></script>
+<script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/ai-assistant.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/workspace-projects.js') }}?v=20261210e"></script>
+</body>
+</html>

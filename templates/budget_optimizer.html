@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Budget Optimiser — BUILDX</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3e;--accent:#6c63ff;--green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--text:#e2e8f0;--muted:#94a3b8;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;}
+    .navbar{background:var(--card);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+    .navbar a{color:var(--muted);text-decoration:none;margin-left:16px;font-size:14px;}
+    .navbar a:hover{color:var(--text);}
+    .navbar .brand{color:var(--text);font-weight:700;font-size:18px;}
+    .container{max-width:1200px;margin:0 auto;padding:28px 20px;}
+    h1{font-size:26px;margin-bottom:6px;}
+    .subtitle{color:var(--muted);margin-bottom:28px;font-size:14px;}
+    .two-col{display:grid;grid-template-columns:360px 1fr;gap:24px;}
+    @media(max-width:900px){.two-col{grid-template-columns:1fr;}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:20px;}
+    .card h3{font-size:15px;font-weight:600;margin-bottom:16px;}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;margin-top:14px;}
+    input[type=number],input[type=text]{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;}
+    .strategy-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+    .strat-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;cursor:pointer;transition:border-color 0.2s;position:relative;}
+    .strat-card.selected{border-color:var(--accent);background:rgba(108,99,255,0.08);}
+    .strat-card input[type=checkbox]{position:absolute;top:10px;right:10px;cursor:pointer;}
+    .strat-name{font-size:13px;font-weight:600;margin-bottom:4px;padding-right:20px;}
+    .strat-desc{font-size:11px;color:var(--muted);}
+    .risk-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;margin-top:6px;}
+    .risk-low{background:rgba(34,197,94,0.15);color:var(--green);}
+    .risk-medium{background:rgba(245,158,11,0.15);color:var(--yellow);}
+    .risk-high{background:rgba(239,68,68,0.15);color:var(--red);}
+    .btn{display:inline-block;padding:10px 22px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;}
+    .btn-primary{background:var(--accent);color:#fff;width:100%;margin-bottom:8px;}
+    .btn-success{background:var(--green);color:#fff;width:100%;}
+    .saving-highlight{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:12px;padding:20px;margin-bottom:20px;text-align:center;}
+    .saving-highlight .big{font-size:36px;font-weight:800;color:var(--green);}
+    .saving-highlight .lbl{font-size:14px;color:var(--muted);margin-top:4px;}
+    .compare-table{width:100%;border-collapse:collapse;font-size:13px;}
+    .compare-table th{text-align:left;padding:8px 10px;color:var(--muted);border-bottom:1px solid var(--border);font-size:12px;text-transform:uppercase;}
+    .compare-table td{padding:9px 10px;border-bottom:1px solid #1e2130;}
+    .arrow-down{color:var(--green);}
+    .risk-item{padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:6px;background:rgba(245,158,11,0.07);border-left:3px solid var(--yellow);}
+    .create-budget-box{background:rgba(108,99,255,0.08);border:1px solid rgba(108,99,255,0.3);border-radius:12px;padding:20px;margin-top:16px;}
+    .create-budget-box input{margin-bottom:10px;}
+    .cf-meta{display:flex;gap:20px;margin-top:12px;font-size:12px;color:var(--muted);flex-wrap:wrap;}
+    #resultSection{display:none;}
+    .placeholder{text-align:center;padding:60px 20px;color:var(--muted);}
+    .cut-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+    .cut-row label{margin:0;flex:1;font-size:12px;text-transform:capitalize;}
+    .cut-row input{width:70px;padding:5px 8px;}
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <span class="brand">🏗️ BUILDX</span>
+  <div>
+    <a href="/">Home</a>
+    <a href="/quick-estimate">Quick Estimate</a>
+    <a href="/budget-dashboard">📊 Dashboard</a>
+    <a href="/rates-manager">Rates</a>
+    <a href="/ml-metrics">ML Metrics</a>
+  </div>
+</nav>
+
+<div class="container">
+  <h1>⚡ Budget Optimiser</h1>
+  <p class="subtitle">Run what-if scenarios, identify savings, and generate optimised budgets</p>
+
+  <div class="two-col">
+    <!-- LEFT -->
+    <div>
+      <div class="card">
+        <h3>📐 Project Cost</h3>
+        <label>Estimated Total Cost (₹)</label>
+        <input id="totalCost" type="number" placeholder="e.g. 5000000" value="5000000"/>
+        <label>Project Duration (months)</label>
+        <input id="durationMonths" type="number" placeholder="12" value="12" min="1" max="60"/>
+      </div>
+
+      <div class="card">
+        <h3>🎯 Optimisation Strategies</h3>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Select strategies to apply</p>
+        <div class="strategy-grid" id="strategyGrid"></div>
+      </div>
+
+      <div class="card">
+        <h3>✂️ Custom Category Cuts (%)</h3>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Optional manual cut per category</p>
+        <div id="customCuts"></div>
+      </div>
+
+      <button class="btn btn-primary" onclick="runScenario()">⚡ Run Scenario</button>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div id="resultSection">
+        <div class="saving-highlight">
+          <div class="big" id="resSavings">₹0</div>
+          <div class="lbl">Projected Savings (<span id="resSavingsPct">0</span>%)</div>
+        </div>
+
+        <div class="card">
+          <h3>📊 Before vs After Comparison</h3>
+          <table class="compare-table">
+            <thead><tr><th>Category</th><th>Original</th><th>Optimised</th><th>Saving</th></tr></thead>
+            <tbody id="compareBody"></tbody>
+          </table>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
+            <span>Total</span><span id="resTotals"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📅 S-Curve Cash Flow — Optimised vs Original</h3>
+          <canvas id="cfChart" height="200"></canvas>
+          <div class="cf-meta">
+            <span>Original: <strong id="cfOrig">—</strong></span>
+            <span>Optimised: <strong id="cfOpt">—</strong></span>
+            <span>Saving: <strong style="color:var(--green)" id="cfSaving">—</strong></span>
+          </div>
+        </div>
+
+        <div class="card" id="risksCard">
+          <h3>⚠️ Risks &amp; Considerations</h3>
+          <div id="risksList"></div>
+        </div>
+
+        <div class="create-budget-box">
+          <h3 style="font-size:14px;margin-bottom:12px">💾 Save as Project Budget</h3>
+          <input id="projectNameInput" type="text" placeholder="Project Name (e.g. My Bungalow 2026)"/>
+          <button class="btn btn-success" onclick="createBudget()">✅ Create Budget &amp; Go to Dashboard</button>
+        </div>
+      </div>
+
+      <div id="placeholderMsg" class="placeholder">
+        <div style="font-size:48px">⚡</div>
+        <p style="font-size:16px;margin-top:14px">Configure your project cost, select strategies, then click <strong>Run Scenario</strong></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var lastScenario = null;
+var cfChart = null;
+var CATEGORIES = ['foundation','structure','masonry','roofing','flooring','doors_windows','electrical','plumbing','finishing','labour','contingency'];
+
+function fmt(n){ return Number(n||0).toLocaleString('en-IN'); }
+
+async function initStrategies(){
+  var res  = await fetch('/api/budget/strategies');
+  var data = await res.json();
+  var grid = document.getElementById('strategyGrid');
+  Object.keys(data.strategies||{}).forEach(function(key){
+    var s = data.strategies[key];
+    var div = document.createElement('div');
+    div.className = 'strat-card';
+    div.id = 'strat_' + key;
+    div.innerHTML = '<input type="checkbox" id="chk_'+key+'" value="'+key+'" onchange="toggleStrat(\''+key+'\')">'
+      + '<div class="strat-name">'+s.label+'</div>'
+      + '<div class="strat-desc">'+s.description+'</div>'
+      + '<span class="risk-badge risk-'+s.risk+'">'+s.risk.toUpperCase()+' RISK</span>';
+    div.onclick = function(e){ if(e.target.tagName!=='INPUT') document.getElementById('chk_'+key).click(); };
+    grid.appendChild(div);
+  });
+
+  var cutsEl = document.getElementById('customCuts');
+  CATEGORIES.forEach(function(cat){
+    var row = document.createElement('div');
+    row.className = 'cut-row';
+    row.innerHTML = '<label>'+cat.replace(/_/g,' ')+'</label>'
+      + '<input type="number" id="cut_'+cat+'" placeholder="0" min="0" max="50"/>'
+      + '<span style="color:var(--muted);font-size:12px">%</span>';
+    cutsEl.appendChild(row);
+  });
+
+  // Auto-fill cost from URL param
+  var urlCost = new URLSearchParams(window.location.search).get('cost');
+  if(urlCost){ document.getElementById('totalCost').value = urlCost; }
+}
+
+function toggleStrat(key){
+  var chk  = document.getElementById('chk_'+key);
+  var card = document.getElementById('strat_'+key);
+  card.classList.toggle('selected', chk.checked);
+}
+
+async function runScenario(){
+  var totalCost = parseFloat(document.getElementById('totalCost').value);
+  var duration  = parseInt(document.getElementById('durationMonths').value)||12;
+  if(!totalCost||totalCost<=0){ alert('Enter a valid total cost'); return; }
+
+  var strategies = [];
+  document.querySelectorAll('.strategy-grid input[type=checkbox]:checked').forEach(function(c){ strategies.push(c.value); });
+
+  var customCuts = {};
+  CATEGORIES.forEach(function(cat){
+    var el = document.getElementById('cut_'+cat);
+    var val = el ? parseFloat(el.value) : 0;
+    if(val>0) customCuts[cat] = val;
+  });
+
+  var res  = await fetch('/api/budget/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({total_cost:totalCost, strategies:strategies, custom_cuts:customCuts, duration_months:duration})});
+  var data = await res.json();
+  if(!data.success){ alert(data.error); return; }
+  lastScenario = data;
+  renderResult(data, totalCost, duration);
+}
+
+function renderResult(data, totalCost, duration){
+  document.getElementById('resultSection').style.display  = 'block';
+  document.getElementById('placeholderMsg').style.display = 'none';
+
+  var s = data.scenario;
+  document.getElementById('resSavings').textContent    = '₹' + fmt(s.total_savings);
+  document.getElementById('resSavingsPct').textContent = s.savings_pct;
+
+  var tbody = document.getElementById('compareBody');
+  tbody.innerHTML = '';
+  CATEGORIES.forEach(function(cat){
+    var orig   = s.original_categories[cat]||0;
+    var opt    = s.optimised_categories[cat]||0;
+    var saving = orig - opt;
+    var arrow  = saving>0 ? '<span class="arrow-down">▼ ₹'+fmt(saving)+'</span>' : '<span style="color:var(--muted)">—</span>';
+    tbody.innerHTML += '<tr><td style="text-transform:capitalize">'+cat.replace(/_/g,' ')+'</td>'
+      +'<td>₹'+fmt(orig)+'</td><td>₹'+fmt(opt)+'</td><td>'+arrow+'</td></tr>';
+  });
+  document.getElementById('resTotals').innerHTML = '₹'+fmt(s.original_total)+' → <span style="color:var(--green)">₹'+fmt(s.optimised_total)+'</span>';
+
+  var risksList = document.getElementById('risksList');
+  risksList.innerHTML = s.risks.length
+    ? s.risks.map(function(r){ return '<div class="risk-item">'+r+'</div>'; }).join('')
+    : '<p style="color:var(--green);font-size:13px">✅ No significant risks with selected strategies.</p>';
+
+  var cf  = data.cashflow;
+  var ocf = data.original_cashflow;
+  document.getElementById('cfOrig').textContent  = '₹' + fmt(totalCost);
+  document.getElementById('cfOpt').textContent   = '₹' + fmt(s.optimised_total);
+  document.getElementById('cfSaving').textContent = '-₹' + fmt(s.total_savings);
+
+  if(cfChart) cfChart.destroy();
+  cfChart = new Chart(document.getElementById('cfChart'),{
+    type:'line',
+    data:{ labels: cf.map(function(m){ return 'M'+m.month; }),
+      datasets:[
+        {label:'Original',  data:ocf.map(function(m){ return m.cumulative; }), borderColor:'#ef4444', fill:false, tension:0.4},
+        {label:'Optimised', data:cf.map(function(m){ return m.cumulative; }),  borderColor:'#22c55e', fill:false, tension:0.4}
+      ]},
+    options:{responsive:true,
+      plugins:{legend:{labels:{color:'#e2e8f0'}}},
+      scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'#2a2d3e'}},
+              y:{ticks:{color:'#94a3b8',callback:function(v){ return '₹'+fmt(v); }},grid:{color:'#2a2d3e'}}}}
+  });
+}
+
+async function createBudget(){
+  if(!lastScenario){ alert('Run a scenario first'); return; }
+  var name = document.getElementById('projectNameInput').value.trim();
+  if(!name){ alert('Enter a project name'); return; }
+  var estimate = { total_cost: lastScenario.scenario.optimised_total };
+  var duration = parseInt(document.getElementById('durationMonths').value)||12;
+  var res  = await fetch('/api/budget/create',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estimate:estimate, project_name:name, duration_months:duration})});
+  var data = await res.json();
+  if(data.success){ window.location = '/budget-dashboard'; }
+  else { alert(data.error); }
+}
+
+initStrategies();
+</script>
+</body>
+</html>
