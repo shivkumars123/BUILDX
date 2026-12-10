@@ -24,6 +24,9 @@
     highlightClashBbox: null,
     cadWalls: null,
     cadOpenings: null,
+    cadColumns: null,
+    cadRooms: null,
+    cadSpan: null,
     cadMeta: null,
     importedIfcBounds: null,
     timeline4dPct: 100,
@@ -81,6 +84,10 @@
       mep_clash_demo: Boolean(document.getElementById('mod-mep-clash')?.checked),
       cad_walls: Array.isArray(state.cadWalls) && state.cadWalls.length ? state.cadWalls : undefined,
       cad_openings: Array.isArray(state.cadOpenings) && state.cadOpenings.length ? state.cadOpenings : undefined,
+      cad_columns: Array.isArray(state.cadColumns) && state.cadColumns.length ? state.cadColumns : undefined,
+      cad_rooms: Array.isArray(state.cadRooms) && state.cadRooms.length ? state.cadRooms : undefined,
+      cad_span_x: state.cadSpan?.x || undefined,
+      cad_span_z: state.cadSpan?.z || undefined,
       ...state.archSpecs,
     };
   }
@@ -116,10 +123,30 @@
   }
 
   function makeBoxFaces(x, y, z, dx, dy, dz, color, stroke, meta = {}) {
-    const verts = [
-      [x, y, z], [x + dx, y, z], [x + dx, y, z + dz], [x, y, z + dz],
-      [x, y + dy, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x, y + dy, z + dz],
-    ];
+    const yaw = Number(meta.yawRad || 0);
+    let verts;
+    if (Math.abs(yaw) > 0.001) {
+      const cx = x + dx * 0.5;
+      const cz = z + dz * 0.5;
+      const hx = dx * 0.5;
+      const hz = dz * 0.5;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const rotXZ = (lx, lz) => [cx + lx * c - lz * s, cz + lx * s + lz * c];
+      const [x0, z0] = rotXZ(-hx, -hz);
+      const [x1, z1] = rotXZ(hx, -hz);
+      const [x2, z2] = rotXZ(hx, hz);
+      const [x3, z3] = rotXZ(-hx, hz);
+      verts = [
+        [x0, y, z0], [x1, y, z1], [x2, y, z2], [x3, y, z3],
+        [x0, y + dy, z0], [x1, y + dy, z1], [x2, y + dy, z2], [x3, y + dy, z3],
+      ];
+    } else {
+      verts = [
+        [x, y, z], [x + dx, y, z], [x + dx, y, z + dz], [x, y, z + dz],
+        [x, y + dy, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x, y + dy, z + dz],
+      ];
+    }
     const faces = [
       { idx: [4, 5, 6, 7], shade: 1.0 },
       { idx: [0, 1, 5, 4], shade: 0.85 },
@@ -303,13 +330,14 @@
       const style = TYPE_STYLES[t] || { color: '#94a3b8', stroke: '#cbd5e1', alpha: 1.0 };
       const isSelected = state.selectedMark === el.mark;
       const isClashing = clashMarks.has(el.mark);
-      const wallAlpha = t === 'IfcWall' ? (state.cadWalls ? 0.68 : 0.24) : style.alpha;
+      const wallAlpha = t === 'IfcWall' ? (state.cadWalls ? 0.84 : 0.24) : style.alpha;
       const color = isSelected ? '#38bdf8' : (isClashing && t === 'IfcDistributionFlowElement' ? '#f43f5e' : style.color);
       const stroke = isSelected ? '#ffffff' : (isClashing && t === 'IfcDistributionFlowElement' ? '#fda4af' : style.stroke);
       const alpha = isSelected ? 0.95 : (state.viewMode === 'wireframe' ? 0.12 : (t === 'IfcSlab' && state.viewMode === 'structural' ? 0.45 : wallAlpha));
 
       allFaces.push(...makeBoxFaces(el.x, y0, el.z, el.dx, dy, el.dz, color, stroke, {
         alpha,
+        yawRad: el.yaw_rad || 0,
         mark: el.mark,
         ifcType: t,
         wireOnly: state.viewMode === 'wireframe',
@@ -890,6 +918,9 @@
     setVal('mod-bayy', inf.bay_y_m);
     state.cadWalls = inf.cad_walls || null;
     state.cadOpenings = inf.cad_openings || null;
+    state.cadColumns = inf.cad_columns || null;
+    state.cadRooms = inf.cad_rooms || null;
+    state.cadSpan = inf.cad_span_x ? { x: inf.cad_span_x, z: inf.cad_span_z } : null;
     state.cadMeta = inf;
     const stEl = document.getElementById('bim-cad-sync-status');
     const clrBtn = document.getElementById('bim-clear-cad');
@@ -1048,6 +1079,9 @@
     if (!use2d) {
       state.cadWalls = null;
       state.cadOpenings = null;
+      state.cadColumns = null;
+      state.cadRooms = null;
+      state.cadSpan = null;
     }
 
     const setSide = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -1107,6 +1141,9 @@
   document.getElementById('bim-clear-cad')?.addEventListener('click', () => {
     state.cadWalls = null;
     state.cadOpenings = null;
+    state.cadColumns = null;
+    state.cadRooms = null;
+    state.cadSpan = null;
     state.cadMeta = null;
     const stEl = document.getElementById('bim-cad-sync-status');
     const clrBtn = document.getElementById('bim-clear-cad');

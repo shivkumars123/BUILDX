@@ -222,3 +222,55 @@ def test_2d_to_3d_architectural_extrusion_specs():
     assert any(e['mark'] == 'ROOF-PARAPET-N' and e['dy'] == 1.0 for e in bim['elements'])
     doors = [e for e in bim['elements'] if e['ifc_type'] == 'IfcDoor']
     assert len(doors) == 2 and doors[0]['dy'] == 2.20
+
+
+def test_2d_to_3d_faithful_wall_cutouts_angled_walls_and_columns():
+    from civil_suite.structural_engine import (
+        analyze_building_structure,
+        generate_bim_elements,
+        infer_bim_params_from_cad,
+    )
+
+    entities = [
+        # L-shaped 2-room plan + angled bay wall + noisy DXF dimension/furniture layers
+        {'type': 'room', 'x': 0, 'y': 0, 'w': 6.0, 'h': 5.0, 'label': 'Living Room'},
+        {'type': 'room', 'x': 0, 'y': 5.0, 'w': 3.5, 'h': 4.0, 'label': 'Staircase'},
+        {'type': 'wall', 'x1': 6.0, 'y1': 0.0, 'x2': 8.0, 'y2': 3.0},  # angled wall!
+        {'type': 'door', 'x': 2.0, 'y': 0.0, 'width': 1.0, 'angle': 0.0},
+        {'type': 'window', 'x': 0.0, 'y': 1.5, 'width': 1.5, 'angle': 1.5708},
+        {'type': 'column', 'x': 0.0, 'y': 0.0, 'size': 0.30},
+        {'type': 'column', 'x': 6.0, 'y': 0.0, 'size': 0.30},
+        {'type': 'column', 'x': 3.5, 'y': 9.0, 'size': 0.30},
+        {'type': 'line', 'layer': 'A-DIM', 'x1': -5.0, 'y1': -5.0, 'x2': 25.0, 'y2': -5.0},
+        {'type': 'line', 'layer': 'A-FURN', 'x1': 1.0, 'y1': 1.0, 'x2': 3.0, 'y2': 1.0},
+    ]
+
+    inf = infer_bim_params_from_cad(entities)
+    # Noisy A-DIM [-5..25] must NOT corrupt building footprint [0..8, 0..9]
+    assert abs(inf['cad_span_x'] - 8.0) < 0.05
+    assert abs(inf['cad_span_z'] - 9.0) < 0.05
+    assert len(inf['cad_columns']) == 3
+    assert len(inf['cad_rooms']) == 2
+
+    res = analyze_building_structure({'length_m': inf['length_m'], 'width_m': inf['width_m'], 'floors': 1})
+    bim = generate_bim_elements(res, {**inf, 'floors': 1, 'floor_height_m': 3.2})
+    els = bim['elements']
+
+    # 1. Exact 3 CAD columns (not arbitrary grid spray)
+    cols = [e for e in els if e['ifc_type'] == 'IfcColumn']
+    assert len(cols) == 3
+
+    # 2. Angled bay wall kept & assigned non-zero yaw_rad
+    angled = [e for e in els if e['ifc_type'] == 'IfcWall' and abs(e.get('yaw_rad', 0.0)) > 0.2]
+    assert len(angled) >= 1
+
+    # 3. Wall cutout headers & window sills emitted cleanly around hosted door & window
+    marks = {e['mark'] for e in els}
+    assert any('WLIN-' in m for m in marks)
+    assert any('WSIL-' in m for m in marks)
+
+    # 4. L-shaped slabs (2 room slabs, NOT single 8x9 slab) and stair placed inside Staircase room
+    slabs = [e for e in els if e['ifc_type'] == 'IfcSlab' and 'PLINTH' not in e['mark']]
+    assert len(slabs) == 2
+    stairs = [e for e in els if e['ifc_type'] == 'IfcStair']
+    assert len(stairs) == 1 and stairs[0]['grid_ref'] == 'Staircase'

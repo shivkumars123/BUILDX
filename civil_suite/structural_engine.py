@@ -464,28 +464,15 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
 
     elements = []
 
-    # 1. Footings
-    for i in range(nx + 1):
-        for j in range(ny + 1):
-            px = ox + i * bx - foot_s / 2.0
-            pz = oz + j * by - foot_s / 2.0
-            elements.append({
-                'mark': f'F-{x_labels[i]}{y_labels[j]}',
-                'ifc_type': 'IfcFooting',
-                'discipline': 'Structural',
-                'level_idx': 0,
-                'level': 'Level 0 (Plinth)',
-                'x': round(px, 3), 'y': round(-foot_d, 3), 'z': round(pz, 3),
-                'dx': round(foot_s, 3), 'dy': round(foot_d, 3), 'dz': round(foot_s, 3),
-                'section': des['footing']['size_m'] + ' m',
-                'material': conc_grade,
-                'volume_m3': round(foot_s * foot_s * foot_d, 3),
-                'grid_ref': f'{x_labels[i]}-{y_labels[j]}',
-            })
-
     # Optional synced CAD elements & essential architectural modeling specs
     cad_walls = params.get('cad_walls') if isinstance(params.get('cad_walls'), list) else None
     cad_openings = params.get('cad_openings') if isinstance(params.get('cad_openings'), list) else None
+    cad_columns = params.get('cad_columns') if isinstance(params.get('cad_columns'), list) and params.get('cad_columns') else None
+    cad_rooms = params.get('cad_rooms') if isinstance(params.get('cad_rooms'), list) and params.get('cad_rooms') else None
+    cad_L = float(params.get('cad_span_x') or L) if cad_walls else L
+    cad_W = float(params.get('cad_span_z') or W) if cad_walls else W
+    cad_ox, cad_oz = -cad_L / 2.0, -cad_W / 2.0
+
     include_stair = bool(params.get('include_stair', True))
     include_mep = bool(params.get('include_mep', True))
     mep_clash_demo = bool(params.get('mep_clash_demo', False))
@@ -501,44 +488,146 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
     if params.get('slab_thickness_m'):
         slab_t = max(0.10, min(0.35, float(params['slab_thickness_m'])))
 
+    # 1. Footings: exact 2D CAD column positions if provided, else bay grid
+    if cad_columns:
+        for ci, cc in enumerate(cad_columns[:120]):
+            cs = max(0.20, float(cc.get('size_m', col_w) or col_w))
+            f_side = max(foot_s, cs * 3.0)
+            px = cad_ox + float(cc.get('x', 0)) - f_side / 2.0
+            pz = cad_oz + float(cc.get('z', 0)) - f_side / 2.0
+            elements.append({
+                'mark': f'F-C{ci+1}',
+                'ifc_type': 'IfcFooting',
+                'discipline': 'Structural',
+                'level_idx': 0,
+                'level': 'Level 0 (Plinth)',
+                'x': round(px, 3), 'y': round(-foot_d, 3), 'z': round(pz, 3),
+                'dx': round(f_side, 3), 'dy': round(foot_d, 3), 'dz': round(f_side, 3),
+                'section': des['footing']['size_m'] + ' m',
+                'material': conc_grade,
+                'volume_m3': round(f_side * f_side * foot_d, 3),
+                'grid_ref': f'CAD-Col-{ci+1}',
+            })
+    else:
+        for i in range(nx + 1):
+            for j in range(ny + 1):
+                px = ox + i * bx - foot_s / 2.0
+                pz = oz + j * by - foot_s / 2.0
+                elements.append({
+                    'mark': f'F-{x_labels[i]}{y_labels[j]}',
+                    'ifc_type': 'IfcFooting',
+                    'discipline': 'Structural',
+                    'level_idx': 0,
+                    'level': 'Level 0 (Plinth)',
+                    'x': round(px, 3), 'y': round(-foot_d, 3), 'z': round(pz, 3),
+                    'dx': round(foot_s, 3), 'dy': round(foot_d, 3), 'dz': round(foot_s, 3),
+                    'section': des['footing']['size_m'] + ' m',
+                    'material': conc_grade,
+                    'volume_m3': round(foot_s * foot_s * foot_d, 3),
+                    'grid_ref': f'{x_labels[i]}-{y_labels[j]}',
+                })
+
     if plinth_h > 0.05:
+        if cad_rooms:
+            for ri, rm in enumerate(cad_rooms[:60]):
+                rx = cad_ox + float(rm.get('x', 0)) - 0.12
+                rz = cad_oz + float(rm.get('z', 0)) - 0.12
+                rdx = float(rm.get('dx', 3.0)) + 0.24
+                rdz = float(rm.get('dz', 3.0)) + 0.24
+                elements.append({
+                    'mark': 'L0-PLINTH' if ri == 0 else f'L0-PLINTH-{ri+1}',
+                    'ifc_type': 'IfcSlab',
+                    'discipline': 'Architectural',
+                    'level_idx': 0,
+                    'level': 'Level 0 (Plinth)',
+                    'x': round(rx, 3), 'y': round(-plinth_h, 3), 'z': round(rz, 3),
+                    'dx': round(rdx, 3), 'dy': round(plinth_h, 3), 'dz': round(rdz, 3),
+                    'section': f'{round(plinth_h * 1000)} mm Plinth Masonry / Earth Fill',
+                    'material': 'PCC & Compacted Fill',
+                    'volume_m3': round(rdx * rdz * plinth_h, 3),
+                    'grid_ref': str(rm.get('label') or 'Plinth Base'),
+                })
+        else:
+            elements.append({
+                'mark': 'L0-PLINTH',
+                'ifc_type': 'IfcSlab',
+                'discipline': 'Architectural',
+                'level_idx': 0,
+                'level': 'Level 0 (Plinth)',
+                'x': round(cad_ox - 0.12, 3), 'y': round(-plinth_h, 3), 'z': round(cad_oz - 0.12, 3),
+                'dx': round(cad_L + 0.24, 3), 'dy': round(plinth_h, 3), 'dz': round(cad_W + 0.24, 3),
+                'section': f'{round(plinth_h * 1000)} mm Plinth Masonry / Earth Fill',
+                'material': 'PCC & Compacted Fill',
+                'volume_m3': round((cad_L + 0.24) * (cad_W + 0.24) * plinth_h, 3),
+                'grid_ref': 'Plinth Base',
+            })
+
+    def _emit_oriented_box(mark, ifc_type, disc, lvl_idx, lvl_name, cx, y0, cz, length, height, thk, yaw, section, material, grid_ref):
+        ux, uz = math.cos(yaw), math.sin(yaw)
+        if abs(uz) < 0.04:
+            x0, z0, bdx, bdz, box_yaw = cx - length / 2.0, cz - thk / 2.0, length, thk, 0.0
+        elif abs(ux) < 0.04:
+            x0, z0, bdx, bdz, box_yaw = cx - thk / 2.0, cz - length / 2.0, thk, length, 0.0
+        else:
+            x0, z0, bdx, bdz, box_yaw = cx - length / 2.0, cz - thk / 2.0, length, thk, yaw
         elements.append({
-            'mark': 'L0-PLINTH',
-            'ifc_type': 'IfcSlab',
-            'discipline': 'Architectural',
-            'level_idx': 0,
-            'level': 'Level 0 (Plinth)',
-            'x': round(ox - 0.12, 3), 'y': round(-plinth_h, 3), 'z': round(oz - 0.12, 3),
-            'dx': round(L + 0.24, 3), 'dy': round(plinth_h, 3), 'dz': round(W + 0.24, 3),
-            'section': f'{round(plinth_h * 1000)} mm Plinth Masonry / Earth Fill',
-            'material': 'PCC & Compacted Fill',
-            'volume_m3': round((L + 0.24) * (W + 0.24) * plinth_h, 3),
-            'grid_ref': 'Plinth Base',
+            'mark': mark,
+            'ifc_type': ifc_type,
+            'discipline': disc,
+            'level_idx': lvl_idx,
+            'level': lvl_name,
+            'x': round(x0, 3), 'y': round(y0, 3), 'z': round(z0, 3),
+            'dx': round(max(0.04, bdx), 3), 'dy': round(max(0.05, height), 3), 'dz': round(max(0.04, bdz), 3),
+            'yaw_rad': round(box_yaw, 4),
+            'section': section,
+            'material': material,
+            'volume_m3': round(max(0.04, length) * max(0.05, height) * max(0.04, thk), 3),
+            'grid_ref': grid_ref,
         })
 
     for fl in range(F):
         y_base = fl * H
         lvl_name = f'Level {fl + 1}'
 
-        # Columns
-        for i in range(nx + 1):
-            for j in range(ny + 1):
-                px = ox + i * bx - col_w / 2.0
-                pz = oz + j * by - col_d / 2.0
-                col_h = H - slab_t
+        # Columns (exact 2D CAD locations if available, else bay grid)
+        col_h = H - slab_t
+        if cad_columns:
+            for ci, cc in enumerate(cad_columns[:120]):
+                cs_x = max(col_w, float(cc.get('size_m', col_w) or col_w))
+                cs_z = max(col_d, float(cc.get('size_m', col_d) or col_d))
+                px = cad_ox + float(cc.get('x', 0)) - cs_x / 2.0
+                pz = cad_oz + float(cc.get('z', 0)) - cs_z / 2.0
                 elements.append({
-                    'mark': f'L{fl+1}-C-{x_labels[i]}{y_labels[j]}',
+                    'mark': f'L{fl+1}-C-{ci+1}',
                     'ifc_type': 'IfcColumn',
                     'discipline': 'Structural',
                     'level_idx': fl + 1,
                     'level': lvl_name,
                     'x': round(px, 3), 'y': round(y_base, 3), 'z': round(pz, 3),
-                    'dx': round(col_w, 3), 'dy': round(col_h, 3), 'dz': round(col_d, 3),
-                    'section': des['column']['size_mm'] + ' mm',
+                    'dx': round(cs_x, 3), 'dy': round(col_h, 3), 'dz': round(cs_z, 3),
+                    'section': f'{round(cs_x*1000)}×{round(cs_z*1000)} mm',
                     'material': conc_grade,
-                    'volume_m3': round(col_w * col_d * col_h, 3),
-                    'grid_ref': f'{x_labels[i]}-{y_labels[j]}',
+                    'volume_m3': round(cs_x * cs_z * col_h, 3),
+                    'grid_ref': f'CAD-Col-{ci+1}',
                 })
+        else:
+            for i in range(nx + 1):
+                for j in range(ny + 1):
+                    px = ox + i * bx - col_w / 2.0
+                    pz = oz + j * by - col_d / 2.0
+                    elements.append({
+                        'mark': f'L{fl+1}-C-{x_labels[i]}{y_labels[j]}',
+                        'ifc_type': 'IfcColumn',
+                        'discipline': 'Structural',
+                        'level_idx': fl + 1,
+                        'level': lvl_name,
+                        'x': round(px, 3), 'y': round(y_base, 3), 'z': round(pz, 3),
+                        'dx': round(col_w, 3), 'dy': round(col_h, 3), 'dz': round(col_d, 3),
+                        'section': des['column']['size_mm'] + ' mm',
+                        'material': conc_grade,
+                        'volume_m3': round(col_w * col_d * col_h, 3),
+                        'grid_ref': f'{x_labels[i]}-{y_labels[j]}',
+                    })
 
         # Beams X & Y
         beam_drop = max(0.05, beam_d - slab_t)
@@ -573,56 +662,190 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
                 'grid_ref': f'Grid {x_labels[i]}',
             })
 
-        # Slab
-        elements.append({
-            'mark': f'L{fl+1}-SLAB',
-            'ifc_type': 'IfcSlab',
-            'discipline': 'Structural',
-            'level_idx': fl + 1,
-            'level': lvl_name,
-            'x': round(ox - 0.15, 3), 'y': round(y_base + H - slab_t, 3), 'z': round(oz - 0.15, 3),
-            'dx': round(L + 0.30, 3), 'dy': round(slab_t, 3), 'dz': round(W + 0.30, 3),
-            'section': f"{des['slab']['thickness_mm']} mm {des['slab']['type']}",
-            'material': conc_grade,
-            'volume_m3': round((L + 0.30) * (W + 0.30) * slab_t, 3),
-            'grid_ref': 'Full Plate',
-        })
-
-        # Walls (custom CAD-synced walls OR architectural perimeter walls)
-        wall_h = max(0.5, H - slab_t) if cad_walls else max(0.5, H - beam_d - 0.05)
-        if cad_walls:
-            for wi, cw in enumerate(cad_walls[:120]):
-                wx1 = float(cw.get('x1', 0)) - L / 2.0
-                wz1 = float(cw.get('z1', 0)) - W / 2.0
-                wx2 = float(cw.get('x2', 0)) - L / 2.0
-                wz2 = float(cw.get('z2', 0)) - W / 2.0
-                span_dx = abs(wx2 - wx1)
-                span_dz = abs(wz2 - wz1)
-                if min(span_dx, span_dz) > 0.35:
-                    continue
-                is_perim = (abs(wx1 - ox) < 0.35 and abs(wx2 - ox) < 0.35) or (abs(wx1 - (ox + L)) < 0.35 and abs(wx2 - (ox + L)) < 0.35) or (abs(wz1 - oz) < 0.35 and abs(wz2 - oz) < 0.35) or (abs(wz1 - (oz + W)) < 0.35 and abs(wz2 - (oz + W)) < 0.35)
-                w_thk = float(cw.get('thk') or (ext_wall_thk if is_perim else int_wall_thk))
-                if span_dx >= span_dz:
-                    x0 = min(wx1, wx2)
-                    z0 = (wz1 + wz2) / 2.0 - w_thk / 2.0
-                    wlen_x, wlen_z = max(w_thk, span_dx), w_thk
-                else:
-                    x0 = (wx1 + wx2) / 2.0 - w_thk / 2.0
-                    z0 = min(wz1, wz2)
-                    wlen_x, wlen_z = w_thk, max(w_thk, span_dz)
+        # Slabs (matched per CAD room polygon when room entities exist so L/U shapes stay exact)
+        if cad_rooms:
+            for ri, rm in enumerate(cad_rooms[:60]):
+                rx = cad_ox + float(rm.get('x', 0)) - 0.12
+                rz = cad_oz + float(rm.get('z', 0)) - 0.12
+                rdx = float(rm.get('dx', 3.0)) + 0.24
+                rdz = float(rm.get('dz', 3.0)) + 0.24
                 elements.append({
-                    'mark': f'L{fl+1}-WALL-{wi+1}',
-                    'ifc_type': 'IfcWall',
-                    'discipline': 'Architectural',
+                    'mark': f'L{fl+1}-SLAB-{ri+1}',
+                    'ifc_type': 'IfcSlab',
+                    'discipline': 'Structural',
                     'level_idx': fl + 1,
                     'level': lvl_name,
-                    'x': round(x0, 3), 'y': round(y_base, 3), 'z': round(z0, 3),
-                    'dx': round(wlen_x, 3), 'dy': round(wall_h, 3), 'dz': round(wlen_z, 3),
-                    'section': f'{round(w_thk * 1000)}mm Wall (CAD→3D)',
-                    'material': 'AAC / Brick Masonry',
-                    'volume_m3': round(wlen_x * wlen_z * wall_h, 3),
-                    'grid_ref': 'CAD Plan',
+                    'x': round(rx, 3), 'y': round(y_base + H - slab_t, 3), 'z': round(rz, 3),
+                    'dx': round(rdx, 3), 'dy': round(slab_t, 3), 'dz': round(rdz, 3),
+                    'section': f"{des['slab']['thickness_mm']} mm {rm.get('label', 'Room Slab')}",
+                    'material': conc_grade,
+                    'volume_m3': round(rdx * rdz * slab_t, 3),
+                    'grid_ref': str(rm.get('label') or 'CAD Room'),
                 })
+        else:
+            elements.append({
+                'mark': f'L{fl+1}-SLAB',
+                'ifc_type': 'IfcSlab',
+                'discipline': 'Structural',
+                'level_idx': fl + 1,
+                'level': lvl_name,
+                'x': round(cad_ox - 0.15, 3), 'y': round(y_base + H - slab_t, 3), 'z': round(cad_oz - 0.15, 3),
+                'dx': round(cad_L + 0.30, 3), 'dy': round(slab_t, 3), 'dz': round(cad_W + 0.30, 3),
+                'section': f"{des['slab']['thickness_mm']} mm {des['slab']['type']}",
+                'material': conc_grade,
+                'volume_m3': round((cad_L + 0.30) * (cad_W + 0.30) * slab_t, 3),
+                'grid_ref': 'Full Plate',
+            })
+
+        # Walls + Cutout Door/Window Openings + Angled Wall Extrusion
+        wall_h = max(0.5, H - slab_t) if cad_walls else max(0.5, H - beam_d - 0.05)
+        if cad_walls:
+            parsed_openings = []
+            for oi, op in enumerate((cad_openings or [])[:120]):
+                op_kind = str(op.get('kind', 'door')).lower()
+                op_w = max(0.4, float(op.get('width', 0.9 if op_kind == 'door' else 1.2) or 0.9))
+                ang = float(op.get('angle', 0.0) or 0.0)
+                ox1 = cad_ox + float(op.get('x', 0))
+                oz1 = cad_oz + float(op.get('z', 0))
+                ox2 = ox1 + op_w * math.cos(ang)
+                oz2 = oz1 + op_w * math.sin(ang)
+                parsed_openings.append({
+                    'oi': oi, 'kind': op_kind, 'w': op_w, 'ang': ang,
+                    'mx': (ox1 + ox2) * 0.5, 'mz': (oz1 + oz2) * 0.5,
+                    'ox1': ox1, 'oz1': oz1, 'matched': False,
+                })
+
+            for wi, cw in enumerate(cad_walls[:240]):
+                wx1 = cad_ox + float(cw.get('x1', 0))
+                wz1 = cad_oz + float(cw.get('z1', 0))
+                wx2 = cad_ox + float(cw.get('x2', 0))
+                wz2 = cad_oz + float(cw.get('z2', 0))
+                vx, vz = wx2 - wx1, wz2 - wz1
+                w_len = math.hypot(vx, vz)
+                if w_len < 0.08:
+                    continue
+                ux, uz = vx / w_len, vz / w_len
+                yaw = math.atan2(uz, ux)
+                if 'is_perim' in cw:
+                    is_perim = bool(cw['is_perim'])
+                else:
+                    is_perim = (
+                        (abs(wx1 - cad_ox) < 0.35 and abs(wx2 - cad_ox) < 0.35)
+                        or (abs(wx1 - (cad_ox + cad_L)) < 0.35 and abs(wx2 - (cad_ox + cad_L)) < 0.35)
+                        or (abs(wz1 - cad_oz) < 0.35 and abs(wz2 - cad_oz) < 0.35)
+                        or (abs(wz1 - (cad_oz + cad_W)) < 0.35 and abs(wz2 - (cad_oz + cad_W)) < 0.35)
+                    )
+                w_thk = float(cw.get('thk') or (ext_wall_thk if is_perim else int_wall_thk))
+
+                wall_cuts = []
+                for pop in parsed_openings:
+                    if pop['matched']:
+                        continue
+                    ang_cos = abs(ux * math.cos(pop['ang']) + uz * math.sin(pop['ang']))
+                    if ang_cos < 0.85:
+                        continue
+                    perp = abs((pop['mx'] - wx1) * uz - (pop['mz'] - wz1) * ux)
+                    t_mid = (pop['mx'] - wx1) * ux + (pop['mz'] - wz1) * uz
+                    if perp <= max(0.45, w_thk * 1.8) and -0.25 <= t_mid <= w_len + 0.25:
+                        t0 = max(0.0, t_mid - pop['w'] * 0.5)
+                        t1 = min(w_len, t_mid + pop['w'] * 0.5)
+                        if t1 - t0 >= 0.30:
+                            pop['matched'] = True
+                            wall_cuts.append((t0, t1, pop))
+
+                wall_cuts.sort(key=lambda item: item[0])
+                cursor = 0.0
+                seg_idx = 0
+                for t0, t1, pop in wall_cuts:
+                    if t0 < cursor:
+                        t0 = cursor
+                    if t0 - cursor >= 0.08:
+                        seg_idx += 1
+                        seg_len = t0 - cursor
+                        t_c = cursor + seg_len * 0.5
+                        _emit_oriented_box(
+                            f'L{fl+1}-WALL-{wi+1}-{seg_idx}', 'IfcWall', 'Architectural',
+                            fl + 1, lvl_name, wx1 + ux * t_c, y_base, wz1 + uz * t_c,
+                            seg_len, wall_h, w_thk, yaw,
+                            f'{round(w_thk * 1000)}mm Wall (CAD→3D)', 'AAC / Brick Masonry', 'CAD Plan',
+                        )
+                    cut_len = t1 - t0
+                    if cut_len >= 0.30:
+                        t_op_c = (t0 + t1) * 0.5
+                        op_cx = wx1 + ux * t_op_c
+                        op_cz = wz1 + uz * t_op_c
+                        if pop['kind'] == 'door':
+                            lintel_h = wall_h - door_h
+                            if lintel_h >= 0.08:
+                                _emit_oriented_box(
+                                    f'L{fl+1}-WLIN-{wi+1}-{pop["oi"]+1}', 'IfcWall', 'Architectural',
+                                    fl + 1, lvl_name, op_cx, y_base + door_h, op_cz,
+                                    cut_len, lintel_h, w_thk, yaw,
+                                    f'{round(w_thk * 1000)}mm Lintel Wall', 'AAC / RCC Lintel', 'CAD Opening Header',
+                                )
+                            _emit_oriented_box(
+                                f'L{fl+1}-DR-{pop["oi"]+1}', 'IfcDoor', 'Architectural',
+                                fl + 1, lvl_name, op_cx, y_base, op_cz,
+                                cut_len, door_h, min(0.10, w_thk * 0.65), yaw,
+                                f'Teakwood Frame Door ({round(cut_len * 1000)}×{round(door_h * 1000)}mm)',
+                                'Timber & Hardware', 'CAD Opening',
+                            )
+                        else:
+                            if win_sill >= 0.08:
+                                _emit_oriented_box(
+                                    f'L{fl+1}-WSIL-{wi+1}-{pop["oi"]+1}', 'IfcWall', 'Architectural',
+                                    fl + 1, lvl_name, op_cx, y_base, op_cz,
+                                    cut_len, win_sill, w_thk, yaw,
+                                    f'{round(w_thk * 1000)}mm Sill Wall', 'AAC / Brick Masonry', 'CAD Window Sill',
+                                )
+                            lintel_y = win_sill + win_h
+                            lintel_h = wall_h - lintel_y
+                            if lintel_h >= 0.08:
+                                _emit_oriented_box(
+                                    f'L{fl+1}-WLIN-{wi+1}-{pop["oi"]+1}', 'IfcWall', 'Architectural',
+                                    fl + 1, lvl_name, op_cx, y_base + lintel_y, op_cz,
+                                    cut_len, lintel_h, w_thk, yaw,
+                                    f'{round(w_thk * 1000)}mm Lintel Wall', 'AAC / RCC Lintel', 'CAD Window Header',
+                                )
+                            _emit_oriented_box(
+                                f'L{fl+1}-WIN-{pop["oi"]+1}', 'IfcWindow', 'Architectural',
+                                fl + 1, lvl_name, op_cx, y_base + win_sill, op_cz,
+                                cut_len, win_h, min(0.09, w_thk * 0.55), yaw,
+                                f'UPVC Glazed Window ({round(cut_len * 1000)}×{round(win_h * 1000)}mm)',
+                                'Toughened Glass + UPVC', 'CAD Opening',
+                            )
+                    cursor = max(cursor, t1)
+
+                if w_len - cursor >= 0.08:
+                    seg_len = w_len - cursor
+                    t_c = cursor + seg_len * 0.5
+                    suffix = f'-{seg_idx+1}' if seg_idx else ''
+                    _emit_oriented_box(
+                        f'L{fl+1}-WALL-{wi+1}{suffix}', 'IfcWall', 'Architectural',
+                        fl + 1, lvl_name, wx1 + ux * t_c, y_base, wz1 + uz * t_c,
+                        seg_len, wall_h, w_thk, yaw,
+                        f'{round(w_thk * 1000)}mm Wall (CAD→3D)', 'AAC / Brick Masonry', 'CAD Plan',
+                    )
+
+            for pop in parsed_openings:
+                if pop['matched']:
+                    continue
+                if pop['kind'] == 'door':
+                    _emit_oriented_box(
+                        f'L{fl+1}-DR-{pop["oi"]+1}', 'IfcDoor', 'Architectural',
+                        fl + 1, lvl_name, pop['mx'], y_base, pop['mz'],
+                        pop['w'], door_h, min(0.10, ext_wall_thk * 0.65), pop['ang'],
+                        f'Teakwood Frame Door ({round(pop["w"] * 1000)}×{round(door_h * 1000)}mm)',
+                        'Timber & Hardware', 'CAD Opening',
+                    )
+                else:
+                    _emit_oriented_box(
+                        f'L{fl+1}-WIN-{pop["oi"]+1}', 'IfcWindow', 'Architectural',
+                        fl + 1, lvl_name, pop['mx'], y_base + win_sill, pop['mz'],
+                        pop['w'], win_h, min(0.09, ext_wall_thk * 0.55), pop['ang'],
+                        f'UPVC Glazed Window ({round(pop["w"] * 1000)}×{round(win_h * 1000)}mm)',
+                        'Toughened Glass + UPVC', 'CAD Opening',
+                    )
         else:
             perim_walls = [
                 (f'L{fl+1}-W-N', ox, oz, L, ext_wall_thk),
@@ -645,77 +868,57 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
                     'grid_ref': 'Perimeter',
                 })
 
-        # Hosted 3D Doors & Windows extruded from 2D CAD openings
-        if cad_openings:
-            for oi, op in enumerate(cad_openings[:60]):
-                op_kind = op.get('kind', 'door')
-                op_w = max(0.4, float(op.get('width', 0.9)))
-                ang = float(op.get('angle', 0.0))
-                ox_c = float(op.get('x', 0)) - L / 2.0
-                oz_c = float(op.get('z', 0)) - W / 2.0
-                is_horiz = abs(math.cos(ang)) >= abs(math.sin(ang))
-                odx = op_w if is_horiz else ext_wall_thk + 0.04
-                odz = (ext_wall_thk + 0.04) if is_horiz else op_w
-                x_pos = ox_c if is_horiz else (ox_c - odx / 2.0)
-                z_pos = (oz_c - odz / 2.0) if is_horiz else oz_c
-                if op_kind == 'door':
-                    elements.append({
-                        'mark': f'L{fl+1}-DR-{oi+1}',
-                        'ifc_type': 'IfcDoor',
-                        'discipline': 'Architectural',
-                        'level_idx': fl + 1,
-                        'level': lvl_name,
-                        'x': round(x_pos, 3), 'y': round(y_base, 3), 'z': round(z_pos, 3),
-                        'dx': round(odx, 3), 'dy': round(door_h, 3), 'dz': round(odz, 3),
-                        'section': f'Teakwood Frame Door ({round(op_w * 1000)}×{round(door_h * 1000)}mm)',
-                        'material': 'Timber & Hardware',
-                        'volume_m3': round(odx * odz * door_h, 3),
-                        'grid_ref': 'CAD Opening',
-                    })
-                else:
-                    elements.append({
-                        'mark': f'L{fl+1}-WIN-{oi+1}',
-                        'ifc_type': 'IfcWindow',
-                        'discipline': 'Architectural',
-                        'level_idx': fl + 1,
-                        'level': lvl_name,
-                        'x': round(x_pos, 3), 'y': round(y_base + win_sill, 3), 'z': round(z_pos, 3),
-                        'dx': round(odx, 3), 'dy': round(win_h, 3), 'dz': round(odz, 3),
-                        'section': f'UPVC Glazed Window ({round(op_w * 1000)}×{round(win_h * 1000)}mm)',
-                        'material': 'Toughened Glass + UPVC',
-                        'volume_m3': round(odx * odz * win_h, 3),
-                        'grid_ref': 'CAD Opening',
-                    })
-
-        # Stair Core (placed inside last bay, clear of perimeter beams)
+        # Stair Core: place inside CAD stair-labelled room if detected, else parametric bay core when no CAD plan
         if include_stair and fl < F:
-            st_w = round(min(2.2, bx * 0.55), 3)
-            st_l = round(min(3.4, by * 0.72), 3)
-            st_x = round(ox + (nx - 0.5) * bx - st_w / 2.0, 3)
-            st_z = round(oz + (ny - 0.5) * by - st_l / 2.0, 3)
-            elements.append({
-                'mark': f'L{fl+1}-STAIR',
-                'ifc_type': 'IfcStair',
-                'discipline': 'Architectural',
-                'level_idx': fl + 1,
-                'level': lvl_name,
-                'x': st_x, 'y': round(y_base, 3), 'z': st_z,
-                'dx': st_w, 'dy': round(H, 3), 'dz': st_l,
-                'section': f'Dog-Legged RCC Stair ({st_w}m × {st_l}m)',
-                'material': conc_grade,
-                'volume_m3': round(st_w * st_l * 0.18, 3),
-                'grid_ref': f'Bay {x_labels[-2]}-{y_labels[-2]}',
-            })
+            stair_room = None
+            if cad_rooms:
+                stair_room = next((r for r in cad_rooms if 'stair' in str(r.get('label', '')).lower()), None)
+            if stair_room:
+                st_w = round(max(1.2, float(stair_room.get('dx', 2.2)) * 0.8), 3)
+                st_l = round(max(1.8, float(stair_room.get('dz', 3.4)) * 0.85), 3)
+                st_x = round(cad_ox + float(stair_room.get('x', 0)) + (float(stair_room.get('dx', st_w)) - st_w) * 0.5, 3)
+                st_z = round(cad_oz + float(stair_room.get('z', 0)) + (float(stair_room.get('dz', st_l)) - st_l) * 0.5, 3)
+                elements.append({
+                    'mark': f'L{fl+1}-STAIR',
+                    'ifc_type': 'IfcStair',
+                    'discipline': 'Architectural',
+                    'level_idx': fl + 1,
+                    'level': lvl_name,
+                    'x': st_x, 'y': round(y_base, 3), 'z': st_z,
+                    'dx': st_w, 'dy': round(H, 3), 'dz': st_l,
+                    'section': f'Dog-Legged RCC Stair ({st_w}m × {st_l}m)',
+                    'material': conc_grade,
+                    'volume_m3': round(st_w * st_l * 0.18, 3),
+                    'grid_ref': str(stair_room.get('label') or 'Stair Core'),
+                })
+            elif not cad_walls:
+                st_w = round(min(2.2, bx * 0.55), 3)
+                st_l = round(min(3.4, by * 0.72), 3)
+                st_x = round(ox + (nx - 0.5) * bx - st_w / 2.0, 3)
+                st_z = round(oz + (ny - 0.5) * by - st_l / 2.0, 3)
+                elements.append({
+                    'mark': f'L{fl+1}-STAIR',
+                    'ifc_type': 'IfcStair',
+                    'discipline': 'Architectural',
+                    'level_idx': fl + 1,
+                    'level': lvl_name,
+                    'x': st_x, 'y': round(y_base, 3), 'z': st_z,
+                    'dx': st_w, 'dy': round(H, 3), 'dz': st_l,
+                    'section': f'Dog-Legged RCC Stair ({st_w}m × {st_l}m)',
+                    'material': conc_grade,
+                    'volume_m3': round(st_w * st_l * 0.18, 3),
+                    'grid_ref': f'Bay {x_labels[-2]}-{y_labels[-2]}',
+                })
 
     # Optional Roof Parapet Wall & Pitched Roof above top slab
     roof_y = F * H
     if parapet_h > 0.05:
         p_thk = min(0.23, ext_wall_thk)
         parapets = [
-            ('ROOF-PARAPET-N', ox - 0.12, oz - 0.12, L + 0.24, p_thk),
-            ('ROOF-PARAPET-S', ox - 0.12, oz + W + 0.12 - p_thk, L + 0.24, p_thk),
-            ('ROOF-PARAPET-W', ox - 0.12, oz - 0.12 + p_thk, p_thk, max(0.2, W + 0.24 - 2 * p_thk)),
-            ('ROOF-PARAPET-E', ox + L + 0.12 - p_thk, oz - 0.12 + p_thk, p_thk, max(0.2, W + 0.24 - 2 * p_thk)),
+            ('ROOF-PARAPET-N', cad_ox - 0.12, cad_oz - 0.12, cad_L + 0.24, p_thk),
+            ('ROOF-PARAPET-S', cad_ox - 0.12, cad_oz + cad_W + 0.12 - p_thk, cad_L + 0.24, p_thk),
+            ('ROOF-PARAPET-W', cad_ox - 0.12, cad_oz - 0.12 + p_thk, p_thk, max(0.2, cad_W + 0.24 - 2 * p_thk)),
+            ('ROOF-PARAPET-E', cad_ox + cad_L + 0.12 - p_thk, cad_oz - 0.12 + p_thk, p_thk, max(0.2, cad_W + 0.24 - 2 * p_thk)),
         ]
         for pm, px, pz, pdx, pdz in parapets:
             elements.append({
@@ -733,17 +936,17 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
             })
     if roof_type == 'pitched':
         for step in range(4):
-            shrink_x = (L * 0.18) * step
-            shrink_z = (W * 0.18) * step
-            rw = max(1.0, L + 0.6 - 2 * shrink_x)
-            rd = max(1.0, W + 0.6 - 2 * shrink_z)
+            shrink_x = (cad_L * 0.18) * step
+            shrink_z = (cad_W * 0.18) * step
+            rw = max(1.0, cad_L + 0.6 - 2 * shrink_x)
+            rd = max(1.0, cad_W + 0.6 - 2 * shrink_z)
             elements.append({
                 'mark': f'ROOF-HIP-{step+1}',
                 'ifc_type': 'IfcRoof',
                 'discipline': 'Architectural',
                 'level_idx': F,
                 'level': 'Pitched Roof',
-                'x': round(ox - 0.3 + shrink_x, 3), 'y': round(roof_y + step * 0.42, 3), 'z': round(oz - 0.3 + shrink_z, 3),
+                'x': round(cad_ox - 0.3 + shrink_x, 3), 'y': round(roof_y + step * 0.42, 3), 'z': round(cad_oz - 0.3 + shrink_z, 3),
                 'dx': round(rw, 3), 'dy': 0.42, 'dz': round(rd, 3),
                 'section': f'Sloped Roof Tier {step+1}',
                 'material': 'Clay Tile / Truss Roof',
@@ -786,11 +989,13 @@ def generate_bim_elements(analysis: dict, params: dict = None) -> dict:
         },
         'elements': elements,
         'element_counts': {
-            'footings': (nx + 1) * (ny + 1),
-            'columns': (nx + 1) * (ny + 1) * F,
-            'beams': ((ny + 1) + (nx + 1)) * F,
-            'slabs': F,
+            'footings': len([e for e in elements if e['ifc_type'] == 'IfcFooting']),
+            'columns': len([e for e in elements if e['ifc_type'] == 'IfcColumn']),
+            'beams': len([e for e in elements if e['ifc_type'] == 'IfcBeam']),
+            'slabs': len([e for e in elements if e['ifc_type'] == 'IfcSlab' and 'PLINTH' not in e['mark']]),
             'walls': len([e for e in elements if e['ifc_type'] == 'IfcWall']),
+            'doors': len([e for e in elements if e['ifc_type'] == 'IfcDoor']),
+            'windows': len([e for e in elements if e['ifc_type'] == 'IfcWindow']),
             'total': len(elements),
         },
     }
@@ -905,10 +1110,17 @@ def detect_bim_clashes(bim_data: dict, analysis: dict) -> dict:
     }
 
 
+_CAD_IGNORED_LAYERS = (
+    'dim', 'anno', 'defpoints', 'furn', 'fitout', 'text', 'title',
+    'border', 'frame', 'grid', 'viewport', 'hatch', 'tree', 'plant',
+    'car', 'sanitary', 'plumb', 'elec',
+)
+
+
 def infer_bim_params_from_cad(entities: list) -> dict:
     """
-    Extract building dimensions, structural bay estimate, and architectural wall segments
-    from active 2D CAD Drawing entities (including imported DXF plans) for 3D BIM extrusion.
+    Extract exact building footprint, structural columns, room plates, wall segments,
+    and hosted openings from active 2D CAD / imported DXF entities for faithful 3D extrusion.
     """
     if not isinstance(entities, list) or not entities:
         raise ValueError('No 2D CAD entities found to sync into 3D BIM.')
@@ -916,70 +1128,118 @@ def infer_bim_params_from_cad(entities: list) -> dict:
     xs, ys = [], []
     raw_walls = []
     raw_openings = []
+    raw_columns = []
+    raw_rooms = []
     col_count = 0
     room_count = 0
 
-    for e in entities:
-        if not isinstance(e, dict):
-            continue
-        t = str(e.get('type', '')).lower()
-        if t == 'room':
-            room_count += 1
-            x, y = float(e.get('x', 0)), float(e.get('y', 0))
-            w, h = float(e.get('w', 3)), float(e.get('h', 3))
-            xs.extend([x, x + w])
-            ys.extend([y, y + h])
-            raw_walls.extend([
-                (x, y, x + w, y),
-                (x + w, y, x + w, y + h),
-                (x + w, y + h, x, y + h),
-                (x, y + h, x, y),
-            ])
-        elif t in ('wall', 'line'):
-            x1, y1 = float(e.get('x1', 0)), float(e.get('y1', 0))
-            x2, y2 = float(e.get('x2', 0)), float(e.get('y2', 0))
-            xs.extend([x1, x2])
-            ys.extend([y1, y2])
-            if math.hypot(x2 - x1, y2 - y1) >= 0.4:
-                raw_walls.append((x1, y1, x2, y2))
-        elif t == 'polyline':
-            pts = e.get('points') or []
-            norm_pts = []
-            for p in pts:
-                if isinstance(p, dict) and 'x' in p and 'y' in p:
-                    norm_pts.append((float(p['x']), float(p['y'])))
-                elif isinstance(p, (list, tuple)) and len(p) >= 2:
-                    norm_pts.append((float(p[0]), float(p[1])))
-            for px, py in norm_pts:
-                xs.append(px)
-                ys.append(py)
-            for k in range(len(norm_pts) - 1):
-                raw_walls.append((norm_pts[k][0], norm_pts[k][1], norm_pts[k + 1][0], norm_pts[k + 1][1]))
-            if e.get('closed') and len(norm_pts) >= 3:
-                raw_walls.append((norm_pts[-1][0], norm_pts[-1][1], norm_pts[0][0], norm_pts[0][1]))
-        elif t == 'column':
-            col_count += 1
-            xs.append(float(e.get('x', 0)))
-            ys.append(float(e.get('y', 0)))
-        elif t in ('door', 'window'):
-            ox_val, oy_val = float(e.get('x', 0)), float(e.get('y', 0))
-            xs.append(ox_val)
-            ys.append(oy_val)
-            raw_openings.append({
-                'kind': t,
-                'x': ox_val, 'y': oy_val,
-                'width': float(e.get('width', 0.9 if t == 'door' else 1.2)),
-                'angle': float(e.get('angle', 0.0)),
-            })
-        elif t in ('circle', 'arc', 'text'):
-            xs.append(float(e.get('x', 0)))
-            ys.append(float(e.get('y', 0)))
+    for pass_unfiltered in (False, True):
+        xs.clear(); ys.clear()
+        raw_walls.clear(); raw_openings.clear(); raw_columns.clear(); raw_rooms.clear()
+        col_count = 0; room_count = 0
+
+        for e in entities:
+            if not isinstance(e, dict):
+                continue
+            t = str(e.get('type', '')).lower()
+            layer = str(e.get('layer', '') or '').lower().strip()
+            is_arch_explicit = t in ('room', 'wall', 'door', 'window', 'column')
+            if not pass_unfiltered and not is_arch_explicit and any(kw in layer for kw in _CAD_IGNORED_LAYERS):
+                continue
+
+            if t == 'room':
+                room_count += 1
+                x, y = float(e.get('x', 0)), float(e.get('y', 0))
+                w, h = abs(float(e.get('w', 3))), abs(float(e.get('h', 3)))
+                xs.extend([x, x + w])
+                ys.extend([y, y + h])
+                if w >= 0.4 and h >= 0.4:
+                    raw_rooms.append({'x': x, 'y': y, 'dx': w, 'dz': h, 'label': str(e.get('label') or f'Room {room_count}')[:40]})
+                raw_walls.extend([
+                    (x, y, x + w, y),
+                    (x + w, y, x + w, y + h),
+                    (x + w, y + h, x, y + h),
+                    (x, y + h, x, y),
+                ])
+            elif t in ('wall', 'line'):
+                x1, y1 = float(e.get('x1', 0)), float(e.get('y1', 0))
+                x2, y2 = float(e.get('x2', 0)), float(e.get('y2', 0))
+                seg_l = math.hypot(x2 - x1, y2 - y1)
+                if 'door' in layer and 0.45 <= seg_l <= 3.5:
+                    raw_openings.append({'kind': 'door', 'x': x1, 'y': y1, 'width': seg_l, 'angle': math.atan2(y2 - y1, x2 - x1)})
+                    xs.extend([x1, x2]); ys.extend([y1, y2])
+                elif ('win' in layer or 'glaz' in layer) and 0.45 <= seg_l <= 4.0:
+                    raw_openings.append({'kind': 'window', 'x': x1, 'y': y1, 'width': seg_l, 'angle': math.atan2(y2 - y1, x2 - x1)})
+                    xs.extend([x1, x2]); ys.extend([y1, y2])
+                elif seg_l >= 0.25:
+                    xs.extend([x1, x2]); ys.extend([y1, y2])
+                    raw_walls.append((x1, y1, x2, y2))
+            elif t == 'polyline':
+                pts = e.get('points') or []
+                norm_pts = []
+                for p in pts:
+                    if isinstance(p, dict) and 'x' in p and 'y' in p:
+                        norm_pts.append((float(p['x']), float(p['y'])))
+                    elif isinstance(p, (list, tuple)) and len(p) >= 2:
+                        norm_pts.append((float(p[0]), float(p[1])))
+                if not norm_pts:
+                    continue
+                pxs = [pt[0] for pt in norm_pts]
+                pys = [pt[1] for pt in norm_pts]
+                bb_w = max(pxs) - min(pxs)
+                bb_h = max(pys) - min(pys)
+                if e.get('closed') and (('col' in layer or 'pil' in layer) or (0.15 <= bb_w <= 0.95 and 0.15 <= bb_h <= 0.95 and max(bb_w, bb_h) / max(0.05, min(bb_w, bb_h)) <= 2.5)):
+                    cx, cy = (min(pxs) + max(pxs)) * 0.5, (min(pys) + max(pys)) * 0.5
+                    col_count += 1
+                    raw_columns.append({'x': cx, 'y': cy, 'size_m': round(max(0.23, (bb_w + bb_h) * 0.5), 3)})
+                    xs.extend(pxs); ys.extend(pys)
+                    continue
+                for px, py in norm_pts:
+                    xs.append(px); ys.append(py)
+                for k in range(len(norm_pts) - 1):
+                    if math.hypot(norm_pts[k + 1][0] - norm_pts[k][0], norm_pts[k + 1][1] - norm_pts[k][1]) >= 0.25:
+                        raw_walls.append((norm_pts[k][0], norm_pts[k][1], norm_pts[k + 1][0], norm_pts[k + 1][1]))
+                if e.get('closed') and len(norm_pts) >= 3:
+                    if math.hypot(norm_pts[0][0] - norm_pts[-1][0], norm_pts[0][1] - norm_pts[-1][1]) >= 0.25:
+                        raw_walls.append((norm_pts[-1][0], norm_pts[-1][1], norm_pts[0][0], norm_pts[0][1]))
+            elif t == 'column':
+                col_count += 1
+                cx, cy = float(e.get('x', 0)), float(e.get('y', 0))
+                sz = float(e.get('size', e.get('width', 0.30)) or 0.30)
+                raw_columns.append({'x': cx, 'y': cy, 'size_m': round(max(0.20, min(1.5, sz)), 3)})
+                xs.append(cx); ys.append(cy)
+            elif t in ('door', 'window'):
+                ox_val, oy_val = float(e.get('x', 0)), float(e.get('y', 0))
+                w_val = float(e.get('width', 0.9 if t == 'door' else 1.2))
+                ang_val = float(e.get('angle', 0.0))
+                xs.extend([ox_val, ox_val + w_val * math.cos(ang_val)])
+                ys.extend([oy_val, oy_val + w_val * math.sin(ang_val)])
+                raw_openings.append({
+                    'kind': t,
+                    'x': ox_val, 'y': oy_val,
+                    'width': w_val,
+                    'angle': ang_val,
+                })
+            elif t == 'circle':
+                cx, cy = float(e.get('x', 0)), float(e.get('y', 0))
+                r = float(e.get('r', 0) or 0)
+                if 0.08 <= r <= 0.65 and ('col' in layer or 'pil' in layer or 'struct' in layer or layer == '0'):
+                    col_count += 1
+                    raw_columns.append({'x': cx, 'y': cy, 'size_m': round(max(0.23, r * 2.0), 3)})
+                xs.append(cx); ys.append(cy)
+            elif t in ('arc', 'text'):
+                xs.append(float(e.get('x', 0))); ys.append(float(e.get('y', 0)))
+
+        if xs and ys and (raw_walls or raw_rooms or raw_columns):
+            break
 
     if not xs or not ys:
         raise ValueError('Could not determine plan bounding box from CAD entities.')
 
     min_x, max_x = min(xs), max(xs)
     min_y, max_y = min(ys), max(ys)
+    exact_span_x = round(max(1.0, min(120.0, max_x - min_x)), 3)
+    exact_span_y = round(max(1.0, min(120.0, max_y - min_y)), 3)
     span_x = round(max(4.0, min(100.0, max_x - min_x)), 1)
     span_y = round(max(4.0, min(100.0, max_y - min_y)), 1)
 
@@ -988,38 +1248,65 @@ def infer_bim_params_from_cad(entities: list) -> dict:
     bay_x = round(max(2.5, min(9.0, span_x / nx_est)), 1)
     bay_y = round(max(2.5, min(9.0, span_y / ny_est)), 1)
 
-    # Deduplicate & normalize walls to origin (0,0)->(span_x, span_y)
     seen = set()
     cad_walls = []
     for x1, y1, x2, y2 in raw_walls:
-        a = (round(x1 - min_x, 2), round(y1 - min_y, 2))
-        b = (round(x2 - min_x, 2), round(y2 - min_y, 2))
+        a = (round(x1 - min_x, 3), round(y1 - min_y, 3))
+        b = (round(x2 - min_x, 3), round(y2 - min_y, 3))
         key = tuple(sorted([a, b]))
         if key in seen or a == b:
             continue
         seen.add(key)
-        cad_walls.append({'x1': a[0], 'z1': a[1], 'x2': b[0], 'z2': b[1]})
+        is_perim = (
+            (a[0] <= 0.35 and b[0] <= 0.35)
+            or (a[0] >= exact_span_x - 0.35 and b[0] >= exact_span_x - 0.35)
+            or (a[1] <= 0.35 and b[1] <= 0.35)
+            or (a[1] >= exact_span_y - 0.35 and b[1] >= exact_span_y - 0.35)
+        )
+        cad_walls.append({'x1': a[0], 'z1': a[1], 'x2': b[0], 'z2': b[1], 'is_perim': is_perim})
 
     cad_openings = [
         {
             'kind': o['kind'],
-            'x': round(o['x'] - min_x, 2),
-            'z': round(o['y'] - min_y, 2),
+            'x': round(o['x'] - min_x, 3),
+            'z': round(o['y'] - min_y, 3),
             'width': o['width'],
             'angle': o['angle'],
         }
         for o in raw_openings
     ]
 
+    cad_columns = []
+    for col in raw_columns:
+        nx_c = round(col['x'] - min_x, 3)
+        nz_c = round(col['y'] - min_y, 3)
+        if not any(math.hypot(c['x'] - nx_c, c['z'] - nz_c) < 0.25 for c in cad_columns):
+            cad_columns.append({'x': nx_c, 'z': nz_c, 'size_m': col['size_m']})
+
+    cad_rooms = [
+        {
+            'x': round(r['x'] - min_x, 3),
+            'z': round(r['y'] - min_y, 3),
+            'dx': round(r['dx'], 3),
+            'dz': round(r['dz'], 3),
+            'label': r['label'],
+        }
+        for r in raw_rooms
+    ]
+
     return {
         'length_m': span_x,
         'width_m': span_y,
+        'cad_span_x': exact_span_x,
+        'cad_span_z': exact_span_y,
         'bay_x_m': bay_x,
         'bay_y_m': bay_y,
         'room_count': room_count,
-        'column_count': col_count,
+        'column_count': len(cad_columns) or col_count,
         'door_count': sum(1 for o in cad_openings if o['kind'] == 'door'),
         'window_count': sum(1 for o in cad_openings if o['kind'] == 'window'),
-        'cad_walls': cad_walls[:120],
-        'cad_openings': cad_openings[:60],
+        'cad_walls': cad_walls[:240],
+        'cad_openings': cad_openings[:120],
+        'cad_columns': cad_columns[:120],
+        'cad_rooms': cad_rooms[:60],
     }

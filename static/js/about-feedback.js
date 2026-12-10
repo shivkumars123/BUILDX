@@ -105,7 +105,13 @@ if (widgetRoots.length || aboutPanel) {
       return `Domain not authorized for OAuth/Phone verification (<code>${esc(location.hostname)}</code>). Add <code>${esc(location.hostname)}</code> in <a href="${domainsUrl}" target="_blank" rel="noopener">Firebase Authorized Domains</a>.${localAlt}`;
     }
     if (code === 'auth/operation-not-allowed') {
-      return `This sign-in provider is disabled in Firebase Console. Verify providers or Apple Services ID in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Authentication Providers</a>.`;
+      return `This sign-in provider is not saved/enabled yet in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Authentication Providers</a> (make sure you toggled <strong>Enable</strong> and clicked <strong>Save</strong>). For Phone OTP on Web, add a test number under <em>Phone numbers for testing</em> (no Android/iOS app setup needed).`;
+    }
+    if (code === 'auth/billing-not-enabled') {
+      return `Real SMS OTP requires a Firebase Blaze billing plan or a configured test number in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Phone → Phone numbers for testing</a>. Google &amp; Email Sign-In remain 100% free.`;
+    }
+    if (code === 'auth/captcha-check-failed' || code === 'auth/invalid-app-credential') {
+      return `reCAPTCHA check failed. Open via an <a href="${domainsUrl}" target="_blank" rel="noopener">Authorized Domain</a> (e.g. <code>http://localhost:5001</code>) and check the reCAPTCHA box before sending OTP.`;
     }
     if (code === 'permission-denied') {
       return `Firestore permission denied. Verify Cloud Firestore database exists and deploy <code>firestore.rules</code> in <a href="${firestoreUrl}" target="_blank" rel="noopener">Firebase Firestore Console</a>.`;
