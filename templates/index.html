@@ -4,10 +4,13 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="color-scheme" content="light dark"/>
-<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)"/>
+<meta name="theme-color" content="#f4f0e8" media="(prefers-color-scheme: light)"/>
 <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)"/>
 <title>BUILDX — Free Open Civil Engineering Suite</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/suite.css') }}?v=20261210h"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/suite.css') }}?v=20261210j"/>
 </head>
 <body data-initial-tab="{{ initial_tab|default('estimation') }}">
 {% macro firebase_auth_widget(prefix) %}
@@ -1652,6 +1655,8 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
             <button type="button" class="subtool-btn" aria-pressed="false" data-site-sub="hira">🦺 QA Checklists &amp; HIRA</button>
             <span style="flex:1"></span>
             <button type="button" class="btn btn-outline btn-sm" id="site-seed-btn">📥 Load Sample Site Logs</button>
+            <button type="button" class="btn btn-outline btn-sm" id="site-ai-draft-btn" onclick="window.runAIDraftGenerator?.('dpr', window.getSiteAIContext?.(), 'AI Site Document Drafter (DPR / RFI / NCR / HIRA)')">✍️ AI Draft DPR/RFI</button>
+            <button type="button" class="btn btn-success btn-sm" id="site-ai-review-btn" onclick="window.runModuleAIAnalysis?.('site', window.getSiteAIContext?.(), 'AI Site QA/QC, Cubes &amp; HIRA Audit')">✨ AI QA Audit</button>
             <button type="button" class="btn btn-primary btn-sm" id="site-pdf-btn">📄 Export Site PDF Report</button>
           </div>
 
@@ -1853,6 +1858,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
             <button type="button" class="subtool-btn" aria-pressed="false" data-surv-sub="cogo">🧮 COGO &amp; Stadia</button>
             <span style="flex:1"></span>
             <label for="surv-file-input" class="btn btn-outline btn-sm" style="cursor:pointer">📂 Import Total Station (.CSV/.SDR/.GSI)<input type="file" id="surv-file-input" accept=".csv,.txt,.sdr,.gsi,.xyz,.pts" hidden/></label>
+            <button type="button" class="btn btn-success btn-sm" id="surv-ai-review-btn" onclick="window.runModuleAIAnalysis?.('survey', window.getSurveyAIContext?.(), 'AI Surveying Closure &amp; Earthwork Audit')">✨ AI Survey Audit</button>
             <button type="button" class="btn btn-outline btn-sm" id="surv-export-dxf">📐 Export Survey .DXF</button>
             <button type="button" class="btn btn-primary btn-sm" id="surv-export-pdf">📄 Export Survey .PDF</button>
           </div>
@@ -2041,6 +2047,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
             <button type="button" class="subtool-btn" aria-pressed="false" data-spec-sub="highway">🛣️ Highway &amp; IRC:37</button>
             <button type="button" class="subtool-btn" aria-pressed="false" data-spec-sub="physics">🌬️ Building Physics &amp; Vent</button>
             <span style="flex:1"></span>
+            <button type="button" class="btn btn-success btn-sm" id="spec-ai-review-btn" onclick="window.runModuleAIAnalysis?.('specialized', window.getSpecializedAIContext?.(), 'AI Geotech, Hydraulics, Highway &amp; ECBC Audit')">✨ AI Code Check</button>
             <button type="button" class="btn btn-primary btn-sm" id="spec-pdf-btn">📄 Export Calculations .PDF</button>
           </div>
 
@@ -2174,6 +2181,8 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
             <button type="button" class="subtool-btn active" aria-pressed="true" data-ind-sub="dsr">📊 CPWD DSR &amp; State SOR</button>
             <button type="button" class="subtool-btn" aria-pressed="false" data-ind-sub="tender">🧾 GST, Tendering &amp; RERA</button>
             <button type="button" class="subtool-btn" aria-pressed="false" data-ind-sub="codes">📚 IS Code Editions &amp; MoRTH</button>
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-success btn-sm" id="ind-ai-review-btn" onclick="window.runModuleAIAnalysis?.('indian', window.getIndianCodesAIContext?.(), 'AI CPWD DSR, Tender GST &amp; RERA Audit')">✨ AI DSR &amp; RERA Audit</button>
           </div>
 
           <div id="ind-sub-dsr">
@@ -2298,11 +2307,16 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
                 <label for="ai-attach-context">Attach Active Workspace Data</label>
                 <select id="ai-attach-context">
                   <option value="none" selected>No workspace attachment (General Q&amp;A)</option>
+                  <option value="all">🌐 All Active Studios Combined Snapshot</option>
                   <option value="drawing">📐 2D CAD Drawing Plan &amp; Takeoff</option>
                   <option value="modeling">🏗️ 3D BIM &amp; IS-456 Design Results</option>
                   <option value="structural">🔬 STAAD.Pro FEA &amp; ETABS Results</option>
                   <option value="planning">📅 CPM Schedule &amp; Cashflow</option>
                   <option value="estimation">📊 Last Quick Estimate &amp; BOQ</option>
+                  <option value="site">👷 Site Ops (DPR / RFI / NCR / HIRA)</option>
+                  <option value="survey">🧭 Surveying (Traverse / RL / Cut-Fill)</option>
+                  <option value="specialized">🛣️ Specialized (Geotech / Hydraulics / IRC / ECBC)</option>
+                  <option value="indian">🇮🇳 Indian Codes (CPWD DSR / GST / RERA)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -2701,17 +2715,17 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 </dialog>
 
 <script>window.__FIREBASE_CONFIG__ = {{ firebase_config | default({}, true) | tojson }};</script>
-<script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210h"></script>
-<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210i"></script>
+<script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210j"></script>
+<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210j"></script>
 <script src="{{ url_for('static', filename='js/drawing-cad.js') }}?v=20261210e"></script>
 <script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210e"></script>
 <script src="{{ url_for('static', filename='js/planning-cpm.js') }}?v=20261209m"></script>
 <script src="{{ url_for('static', filename='js/structural-fea.js') }}?v=20261210d"></script>
-<script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210e"></script>
-<script src="{{ url_for('static', filename='js/surveying.js') }}?v=20261210e"></script>
-<script src="{{ url_for('static', filename='js/specialized-indian.js') }}?v=20261210a"></script>
+<script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210f"></script>
+<script src="{{ url_for('static', filename='js/surveying.js') }}?v=20261210f"></script>
+<script src="{{ url_for('static', filename='js/specialized-indian.js') }}?v=20261210f"></script>
 <script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261210e"></script>
-<script src="{{ url_for('static', filename='js/ai-assistant.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/ai-assistant.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/workspace-projects.js') }}?v=20261210e"></script>
 </body>
 </html>

@@ -1,5 +1,20 @@
 # BUILDX (ConstructAI Pro Core) — Engineering Changelog
 
+## v3.3.0 — Phase 6: Deep Grounded AI Engineering Copilot Across All Departments (2026-12-10)
+### Added & Improved
+- **Cross-Module Grounded AI Verification (`civil_suite/ai_engine.py`, `blueprints/ai_bp.py`):**
+  - Expanded `MODULE_PROMPTS` and deterministic `build_grounded_snapshot()` across all engineering departments (`estimation`, `drawing`, `modeling`, `structural`, `planning`, `site`, `survey`, `specialized`, `indian`).
+  - Added deterministic verified engineering fallback (`_build_deterministic_audit`) when external API keys hit quota/offline limits, preserving formula checks, assumptions, and code-clause citations without inventing numerical outputs.
+  - Added **Grounded Site & Recovery Document Drafter** (`POST /api/ai/site-draft`, `generate_site_draft()`) supporting `dpr`, `rfi`, `ncr`, `hira`, and `recovery` drafts.
+- **Unified Studio AI Actions (`static/js/site-ops.js`, `static/js/surveying.js`, `static/js/specialized-indian.js`, `static/js/ai-assistant.js`, `templates/index.html`):**
+  - Added live AI review triggers and context exporters to Site Ops (`#site-ai-review-btn`, `#site-ai-draft-btn`), Surveying (`#surv-ai-review-btn`), Specialized Engineering (`#spec-ai-review-btn`), and Indian Codes (`#ind-ai-review-btn`).
+  - Added unified **All Studios Combined Snapshot (`all`)** plus per-department context attachments in `#ai-attach-context`.
+- **DXF-to-Estimation Production Reliability (`Procfile`, `render.yaml`, `wsgi.py`, `app.py`, `cost_engine/cost_calculator.py`, `parsers/dxf_svg_renderer.py`):**
+  - Configured single-worker multi-thread Gunicorn (`--workers 1 --threads 4 --timeout 180`), lazy ML model loading clamped to `n_jobs=1`, `OMP_NUM_THREADS=1`, linear CRLF-safe DXF preview splitting, and in-process fallback eliminating 307 POST proxy replays.
+
+## v3.2.0 — Minimalist Directory Sidebar, Universal File Router & Typography System (2026-12-10)
+- Added collapsible left category sidebar (`#jk-sidebar`), minimalist `#jk-home-hub` tool directory, `#jk-universal-drop` format router, pinned favorites / recent shelves (`localStorage`), `⌘K` Command Palette (`#cmd-palette-dialog`), and unified **Inter / JetBrains Mono** typography on `#f4f0e8` daylight paper.
+
 ## v3.1.0 — BUILDX Rebrand, About Page & Firebase Auth + Firestore Feedback Portal (2026-12-10)
 ### Added
 - **Brand Upgrade (`BUILDX`):** Rebranded platform header, titles, workspace dialogs, health metadata, and secondary templates to **BUILDX — Open Civil Engineering Ecosystem** (`SERVER_BUILD = 20261210_v3.1`).

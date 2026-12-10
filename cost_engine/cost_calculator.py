@@ -48,8 +48,12 @@ BENCHMARKS = {
 
 class CostCalculator:
     def __init__(self):
-        self._arch_model   = self._load_model('architectural_model.pkl')
-        self._struct_model = self._load_model('structural_model.pkl')
+        self._models = {}
+
+    def _get_model(self, key, filename):
+        if key not in self._models:
+            self._models[key] = self._load_model(filename)
+        return self._models[key]
 
     def estimate(self, features, plan_type,
                  region='bangalore', spec='standard', include_gst=True):
@@ -141,8 +145,12 @@ class CostCalculator:
 
     def _ml_predict(self, features, plan_type, fallback, region='bangalore', spec='standard'):
         import numpy as np
-        raw_model = self._arch_model if plan_type == 'architectural' else self._struct_model
-        feat_list = ARCH_FEATURES    if plan_type == 'architectural' else STRUCT_FEATURES
+        if plan_type == 'architectural':
+            raw_model = self._get_model('arch', 'architectural_model.pkl')
+            feat_list = ARCH_FEATURES
+        else:
+            raw_model = self._get_model('struct', 'structural_model.pkl')
+            feat_list = STRUCT_FEATURES
         if raw_model is None:
             return None, 'Rule-Based (IS-456 Thumb Rules)'
         try:
@@ -184,7 +192,22 @@ class CostCalculator:
             return None
         try:
             with open(path, 'rb') as f:
-                return pickle.load(f)
+                obj = pickle.load(f)
+            m = obj.get('model') if isinstance(obj, dict) else obj
+            # Clamp single-thread prediction to avoid OpenMP OOM inside constrained containers
+            if hasattr(m, 'named_steps'):
+                for step in m.named_steps.values():
+                    if hasattr(step, 'set_params') and 'n_jobs' in getattr(step, 'get_params', lambda: {})():
+                        try:
+                            step.set_params(n_jobs=1)
+                        except Exception:
+                            pass
+            elif hasattr(m, 'set_params') and 'n_jobs' in getattr(m, 'get_params', lambda: {})():
+                try:
+                    m.set_params(n_jobs=1)
+                except Exception:
+                    pass
+            return obj
         except Exception:
             return None
 

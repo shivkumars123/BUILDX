@@ -20,13 +20,13 @@ EXCLUDE = {
 SCALE_MAP = {4:0.001, 5:0.01, 2:0.3048, 1:0.0254, 6:1.0}
 
 
-def render_dxf_to_svg_data(dxf_path, scale=0.001):
+def render_dxf_to_svg_data(dxf_path, scale=0.001, max_vectors=25000):
     """
     Parse DXF and return geometry for canvas rendering + smart scale detection.
     Returns dict with: lines, polys, arcs, scale_m, bbox, counts
     """
     with open(dxf_path, 'r', errors='ignore') as f:
-        raw = f.read()
+        raw = f.read().replace('\r\n', '\n').replace('\r', '\n')
 
     # Step 0: Try $INSUNITS first (definitive when present)
     m = re.search(r'\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)', raw)
@@ -35,54 +35,65 @@ def render_dxf_to_svg_data(dxf_path, scale=0.001):
         scale = SCALE_MAP[insunits]
         logger.info("Scale from $INSUNITS=%d: %.4f m/unit", insunits, scale)
 
-    ent_raw = raw[raw.find('\nENTITIES\n'):] if '\nENTITIES\n' in raw else raw
+    lunits_m = re.search(r'\$LUNITS\s*\n\s*70\s*\n\s*(\d+)', raw)
+    measure_m = re.search(r'\$MEASUREMENT\s*\n\s*70\s*\n\s*(\d+)', raw)
+    lunits = int(lunits_m.group(1)) if lunits_m else 2
+    measurement = int(measure_m.group(1)) if measure_m else 0
+
+    ent_idx = raw.find('\nENTITIES\n')
+    ent_raw = raw[ent_idx:] if ent_idx >= 0 else raw
+    del raw
 
     lines = []   # [sx, sy, ex, ey, layer]
     polys = []   # [[verts], layer, closed]
     arcs  = []   # [cx, cy, r, a1, a2, layer]
 
-    # Lines
-    for blk in re.finditer(r'\n  0\nLINE\n(.*?)(?=\n  0\n|\Z)', ent_raw, re.DOTALL):
-        content = blk.group(1)
-        lm    = re.search(r'\n  8\n([^\n]+)', content)
+    # Single linear pass split on group code 0 (eliminates DOTALL backtracking & keeps worker RAM low)
+    for blk in re.split(r'\n\s*0\n', ent_raw):
+        if len(lines) + len(polys) + len(arcs) >= max_vectors:
+            break
+        nl = blk.find('\n')
+        if nl < 0:
+            continue
+        etype = blk[:nl].strip().upper()
+        if etype not in ('LINE', 'LWPOLYLINE', 'ARC'):
+            continue
+        content = blk[nl:]
+        lm = re.search(r'\n\s*8\n([^\n]+)', content)
         layer = lm.group(1).strip() if lm else ''
-        if any(ex in layer.lower() for ex in EXCLUDE): continue
-        coords = re.findall(r'\n [12][01]\n([\-\d.]+)', content)
-        if len(coords) >= 4:
-            try:
-                sx,sy,ex,ey = float(coords[0]),float(coords[1]),float(coords[2]),float(coords[3])
-                if math.hypot(ex-sx,ey-sy) > 0.1:
-                    lines.append([round(sx,2),round(sy,2),round(ex,2),round(ey,2),layer])
-            except Exception: pass
+        if any(ex in layer.lower() for ex in EXCLUDE):
+            continue
 
-    # Polylines
-    for blk in re.finditer(r'\n  0\nLWPOLYLINE\n(.*?)(?=\n  0\n|\Z)', ent_raw, re.DOTALL):
-        content = blk.group(1)
-        lm    = re.search(r'\n  8\n([^\n]+)', content)
-        layer = lm.group(1).strip() if lm else ''
-        if any(ex in layer.lower() for ex in EXCLUDE): continue
-        pts = re.findall(r' 10\r?\n([\-\d.]+)\r?\n 20\r?\n([\-\d.]+)', content)
-        if len(pts) >= 2:
+        if etype == 'LINE':
+            coords = re.findall(r'\n\s*[12][01]\n([\-\d.eE+]+)', content)
+            if len(coords) >= 4:
+                try:
+                    sx, sy, ex, ey = float(coords[0]), float(coords[1]), float(coords[2]), float(coords[3])
+                    if math.hypot(ex - sx, ey - sy) > 0.1:
+                        lines.append([round(sx, 2), round(sy, 2), round(ex, 2), round(ey, 2), layer])
+                except Exception:
+                    pass
+        elif etype == 'LWPOLYLINE':
+            pts = re.findall(r'(?:^|\n)\s*10\n([\-\d.eE+]+)\n\s*20\n([\-\d.eE+]+)', content)
+            if len(pts) >= 2:
+                try:
+                    verts = [[round(float(x), 2), round(float(y), 2)] for x, y in pts]
+                    closed = bool(re.search(r'\n\s*70\n\s*[13579]\b', content))
+                    polys.append([verts, layer, closed])
+                except Exception:
+                    pass
+        elif etype == 'ARC':
             try:
-                verts  = [[round(float(x),2),round(float(y),2)] for x,y in pts]
-                closed = '70\n     1' in content or '70\n1' in content
-                polys.append([verts, layer, closed])
-            except Exception: pass
+                cx = float(re.search(r'\n\s*10\n([\-\d.eE+]+)', content).group(1))
+                cy = float(re.search(r'\n\s*20\n([\-\d.eE+]+)', content).group(1))
+                r  = float(re.search(r'\n\s*40\n([\-\d.eE+]+)', content).group(1))
+                a1 = float(re.search(r'\n\s*50\n([\-\d.eE+]+)', content).group(1))
+                a2 = float(re.search(r'\n\s*51\n([\-\d.eE+]+)', content).group(1))
+                arcs.append([round(cx, 2), round(cy, 2), round(r, 2), round(a1, 2), round(a2, 2), layer])
+            except Exception:
+                pass
 
-    # Arcs
-    for blk in re.finditer(r'\n  0\nARC\n(.*?)(?=\n  0\n|\Z)', ent_raw, re.DOTALL):
-        content = blk.group(1)
-        lm    = re.search(r'\n  8\n([^\n]+)', content)
-        layer = lm.group(1).strip() if lm else ''
-        if any(ex in layer.lower() for ex in EXCLUDE): continue
-        try:
-            cx = float(re.search(r'\n 10\n([\-\d.]+)', content).group(1))
-            cy = float(re.search(r'\n 20\n([\-\d.]+)', content).group(1))
-            r  = float(re.search(r'\n 40\n([\-\d.]+)', content).group(1))
-            a1 = float(re.search(r'\n 50\n([\-\d.]+)', content).group(1))
-            a2 = float(re.search(r'\n 51\n([\-\d.]+)', content).group(1))
-            arcs.append([round(cx,2),round(cy,2),round(r,2),round(a1,2),round(a2,2),layer])
-        except Exception: pass
+    del ent_raw
 
     if not lines and not polys:
         return None
@@ -114,10 +125,6 @@ def render_dxf_to_svg_data(dxf_path, scale=0.001):
         # Priority 1: $LUNITS header variable — but VALIDATE against bbox.
         # Many Indian CAD drawings are drawn in mm yet have $MEASUREMENT=0 (imperial default).
         # So we only trust the $LUNITS hint when the resulting bbox is realistic.
-        lunits_m   = re.search(r'\$LUNITS\s*\n\s*70\s*\n\s*(\d+)', raw)
-        measure_m  = re.search(r'\$MEASUREMENT\s*\n\s*70\s*\n\s*(\d+)', raw)
-        lunits      = int(lunits_m.group(1))  if lunits_m  else 2
-        measurement = int(measure_m.group(1)) if measure_m else 0
 
         candidate = None
         if lunits in (3, 4):

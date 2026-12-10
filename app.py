@@ -11,11 +11,12 @@ Industry-grade Flask application with:
   - Construction schedule export
   - Benchmark comparison
 """
-import os, socket, logging, traceback, json, uuid, secrets
+import os, socket, logging, traceback, json, uuid, secrets, gc, threading
 from datetime import datetime
 from flask import (Flask, request, render_template, jsonify,
                    send_file, send_from_directory, redirect, Response)
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import DATA_DIR, MODELS_DIR, REPORTS_DIR
 from parsers.dxf_svg_renderer import render_dxf_to_svg_data
 from civil_suite.database import init_db
@@ -64,11 +65,13 @@ logging.basicConfig(level=logging.INFO,
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
 app.secret_key = _load_or_create_secret_key()
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024 * 1024
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = bool(os.environ.get('RENDER'))
 
 init_db()
 cleanup_old_files(os.path.join(DATA_DIR, 'uploads'), max_age_hours=24, keep_latest=40)
@@ -95,18 +98,103 @@ _cost_calc  = None
 _boq_gen    = None
 _dxf_parser = None
 _plan_det   = None
+_services_lock = threading.Lock()
 
 def _get_services():
     global _cost_calc, _boq_gen, _dxf_parser, _plan_det
     if _cost_calc is None:
-        from parsers.dxf_parser import DXFParser, PlanTypeDetector
-        from cost_engine.cost_calculator import CostCalculator
-        from cost_engine.boq_generator import BOQGenerator
-        _dxf_parser = DXFParser()
-        _plan_det   = PlanTypeDetector()
-        _cost_calc  = CostCalculator()
-        _boq_gen    = BOQGenerator()
+        with _services_lock:
+            if _cost_calc is None:
+                from parsers.dxf_parser import DXFParser, PlanTypeDetector
+                from cost_engine.cost_calculator import CostCalculator
+                from cost_engine.boq_generator import BOQGenerator
+                _dxf_parser = DXFParser()
+                _plan_det   = PlanTypeDetector()
+                _cost_calc  = CostCalculator()
+                _boq_gen    = BOQGenerator()
     return _dxf_parser, _plan_det, _cost_calc, _boq_gen
+
+
+def _safe_int(val, default=1, lo=1, hi=100):
+    try:
+        return max(lo, min(hi, int(float(val))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val, default=0.0):
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _build_dxf_estimate(
+    dxf_path,
+    orig_filename,
+    project_name,
+    floor_count=1,
+    plan_type_ov='auto',
+    region='bangalore',
+    spec='standard',
+    include_gst=True,
+    include_reports=True,
+    confirmed_bua=0.0,
+    confirmed_cp=0.0,
+):
+    """Shared DXF-to-BOQ pipeline using singleton services and bounded GC."""
+    parser, detector, calc, boq_gen = _get_services()
+    plan_type = plan_type_ov if plan_type_ov and plan_type_ov != 'auto' else detector.detect(dxf_path)
+    features = parser.parse(dxf_path)
+
+    if confirmed_bua > 0:
+        features['total_builtup_area_sqft'] = confirmed_bua
+        features['total_builtup_area_m2'] = round(confirmed_bua / 10.7639, 4)
+        features['carpet_area_sqft'] = confirmed_cp if confirmed_cp > 0 else round(confirmed_bua * 0.70, 2)
+        features['total_area'] = confirmed_bua
+        features['_area_source'] = 'user-confirmed-viewer'
+
+    if floor_count > 1:
+        scale_keys = (
+            ('total_area', 'total_builtup_area_sqft', 'carpet_area_sqft')
+            if confirmed_bua > 0
+            else (
+                'total_area', 'total_builtup_area_sqft', 'carpet_area_sqft',
+                'slab_area', 'slab_area_m2', 'concrete_volume', 'concrete_volume_m3',
+                'steel_quantity', 'steel_qty_kg', 'formwork_area', 'formwork_area_m2',
+            )
+        )
+        for k in scale_keys:
+            if k in features:
+                features[k] = round(features[k] * floor_count, 2)
+        features['floor_count'] = floor_count
+
+    estimate = calc.estimate(features, plan_type, region, spec, include_gst)
+    estimate.update({
+        'file_name': orig_filename,
+        'project_name': project_name,
+        'floor_count': floor_count,
+    })
+
+    boq_rows = boq_gen.generate(estimate)
+    if include_reports:
+        ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+        safe_nm = ''.join(c if c.isalnum() else '_' for c in project_name) or 'Project'
+        pdf_name = f'{safe_nm}_{ts}.pdf'
+        xls_name = f'{safe_nm}_{ts}.xlsx'
+        try:
+            from reports.pdf_report import generate_pdf_report
+            from reports.excel_report import generate_excel_report
+            generate_pdf_report(estimate, boq_rows, pdf_name, project_name)
+            generate_excel_report(estimate, boq_rows, xls_name, project_name)
+            estimate['pdf_report'] = pdf_name
+            estimate['excel_report'] = xls_name
+        except Exception as rep_err:
+            logger.warning("Report gen error: %s", rep_err)
+
+    estimate['boq_rows'] = boq_rows
+    gc.collect()
+    return estimate
 
 
 # ── Core Secondary Estimation Pages ───────────────────────────────────────────
@@ -247,52 +335,23 @@ def predict():
     if not file.filename.lower().endswith('.dxf'):
         return render_template('result.html', error='Please upload a DXF file (.dxf)', estimate=None)
 
-    project_name = request.form.get('project_name', file.filename.rsplit('.',1)[0])
-    floor_count  = int(request.form.get('floor_count', 1))
+    project_name = (request.form.get('project_name') or file.filename.rsplit('.', 1)[0]).strip()
+    floor_count  = _safe_int(request.form.get('floor_count', 1))
     plan_type_ov = request.form.get('plan_type', 'auto')
-    region       = request.form.get('region', 'bangalore').lower()
-    spec         = request.form.get('spec', 'standard').lower()
+    region       = (request.form.get('region') or 'bangalore').lower()
+    spec         = (request.form.get('spec') or 'standard').lower()
     include_gst  = request.form.get('include_gst', 'true') == 'true'
 
     upload_path = _safe_upload_path(file.filename)
     file.save(upload_path)
 
     try:
-        parser, detector, calc, boq_gen = _get_services()
-        plan_type = plan_type_ov if plan_type_ov != 'auto' else detector.detect(upload_path)
-        features  = parser.parse(upload_path)
-
-        if floor_count > 1:
-            for k in ('total_area','total_builtup_area_sqft','carpet_area_sqft',
-                      'slab_area','slab_area_m2','concrete_volume','concrete_volume_m3',
-                      'steel_quantity','steel_qty_kg','formwork_area','formwork_area_m2'):
-                if k in features:
-                    features[k] = round(features[k] * floor_count, 2)
-            features['floor_count'] = floor_count
-
-        estimate = calc.estimate(features, plan_type, region, spec, include_gst)
-        estimate.update({'file_name': file.filename, 'project_name': project_name,
-                         'floor_count': floor_count})
-
-        ts       = datetime.now().strftime('%Y%m%d_%H%M%S')
-        safe_nm  = ''.join(c if c.isalnum() else '_' for c in project_name)
-        pdf_name = f'{safe_nm}_{ts}.pdf'
-        xls_name = f'{safe_nm}_{ts}.xlsx'
-        boq_rows = boq_gen.generate(estimate)
-
-        try:
-            from reports.pdf_report   import generate_pdf_report
-            from reports.excel_report import generate_excel_report
-            generate_pdf_report(estimate, boq_rows, pdf_name, project_name)
-            generate_excel_report(estimate, boq_rows, xls_name, project_name)
-            estimate['pdf_report']   = pdf_name
-            estimate['excel_report'] = xls_name
-        except Exception as rep_err:
-            logger.warning("Report gen error: %s", rep_err)
-
-        estimate['boq_rows'] = boq_rows
+        estimate = _build_dxf_estimate(
+            upload_path, file.filename, project_name,
+            floor_count=floor_count, plan_type_ov=plan_type_ov,
+            region=region, spec=spec, include_gst=include_gst, include_reports=True,
+        )
         return render_template('result.html', estimate=estimate, error=None)
-
     except Exception as e:
         logger.error("Prediction error: %s\n%s", e, traceback.format_exc())
         return render_template('result.html',
@@ -314,29 +373,22 @@ def api_predict_v2():
     if not file.filename.lower().endswith('.dxf'):
         return jsonify({'error': 'DXF file required'}), 400
 
-    region      = request.form.get('region', 'bangalore').lower()
-    spec        = request.form.get('spec', 'standard').lower()
-    floor_count = int(request.form.get('floor_count', 1))
-    plan_type_ov= request.form.get('plan_type', 'auto')
-    include_gst = request.form.get('include_gst', 'true') == 'true'
+    region       = (request.form.get('region') or 'bangalore').lower()
+    spec         = (request.form.get('spec') or 'standard').lower()
+    floor_count  = _safe_int(request.form.get('floor_count', 1))
+    plan_type_ov = request.form.get('plan_type', 'auto')
+    include_gst  = request.form.get('include_gst', 'true') == 'true'
+    project_name = (request.form.get('project_name') or file.filename.rsplit('.', 1)[0]).strip()
 
     upload_path = _safe_upload_path(file.filename)
     file.save(upload_path)
 
     try:
-        parser, detector, calc, boq_gen = _get_services()
-        plan_type = plan_type_ov if plan_type_ov != 'auto' else detector.detect(upload_path)
-        features  = parser.parse(upload_path)
-
-        if floor_count > 1:
-            for k in ('total_area','total_builtup_area_sqft','slab_area','concrete_volume',
-                      'concrete_volume_m3','steel_quantity','steel_qty_kg','formwork_area'):
-                if k in features:
-                    features[k] = round(features[k] * floor_count, 2)
-            features['floor_count'] = floor_count
-
-        estimate = calc.estimate(features, plan_type, region, spec, include_gst)
-        estimate['boq_rows'] = boq_gen.generate(estimate)
+        estimate = _build_dxf_estimate(
+            upload_path, file.filename, project_name,
+            floor_count=floor_count, plan_type_ov=plan_type_ov,
+            region=region, spec=spec, include_gst=include_gst, include_reports=False,
+        )
         return jsonify({
             'status': 'success',
             'version': '2.0',
@@ -601,31 +653,38 @@ def view_dxf():
     if 'file' not in request.files:
         return render_template('result.html', error='No file uploaded', estimate=None)
     file = request.files['file']
-    if not file.filename.lower().endswith('.dxf'):
-        return render_template('result.html', error='Please upload a DXF file', estimate=None)
+    if not file.filename or not file.filename.lower().endswith('.dxf'):
+        return render_template('result.html', error='Please upload a DXF file (.dxf)', estimate=None)
 
-    project_name = request.form.get('project_name', file.filename.rsplit('.',1)[0])
-    floor_count  = request.form.get('floor_count', '1')
-    region       = request.form.get('region', 'bangalore')
-    spec         = request.form.get('spec', 'standard')
+    project_name = (request.form.get('project_name') or file.filename.rsplit('.', 1)[0]).strip()
+    floor_count  = _safe_int(request.form.get('floor_count', 1))
+    plan_type_ov = request.form.get('plan_type', 'auto')
+    region       = (request.form.get('region') or 'bangalore').lower()
+    spec         = (request.form.get('spec') or 'standard').lower()
+    include_gst  = request.form.get('include_gst', 'true') == 'true'
 
     upload_path = _safe_upload_path(file.filename)
     file.save(upload_path)
 
     try:
-        from parsers.dxf_parser import DXFParser, PlanTypeDetector
-        parser   = DXFParser()
-        features = parser.parse(upload_path)
-        area_sqft = features.get('total_builtup_area_sqft', 0)
-        area_m2   = features.get('total_builtup_area_m2', 0)
-        src_area  = features.get('_area_source', 'geometry')
-
         svg_data = render_dxf_to_svg_data(upload_path)
         if not svg_data:
-            return redirect('/predict', code=307)
+            # Direct in-process fallback (avoids fragile 307 POST file replays across proxies)
+            estimate = _build_dxf_estimate(
+                upload_path, file.filename, project_name,
+                floor_count=floor_count, plan_type_ov=plan_type_ov,
+                region=region, spec=spec, include_gst=include_gst, include_reports=True,
+            )
+            return render_template('result.html', estimate=estimate, error=None)
 
-        import json
-        return render_template('dxf_viewer.html',
+        parser, _, _, _ = _get_services()
+        features = parser.parse(upload_path)
+        area_sqft = features.get('total_builtup_area_sqft', 0)
+        src_area  = features.get('_area_source', 'geometry')
+        gc.collect()
+
+        return render_template(
+            'dxf_viewer.html',
             filename         = file.filename,
             dxf_path         = upload_path,
             project_name     = project_name,
@@ -642,7 +701,7 @@ def view_dxf():
             counts           = svg_data['counts'],
         )
     except Exception as e:
-        logger.error("DXF viewer error: %s", e)
+        logger.error("DXF viewer error: %s\n%s", e, traceback.format_exc())
         return render_template('result.html', error=f'Viewer error: {e}', estimate=None)
 
 
@@ -650,69 +709,33 @@ def view_dxf():
 def predict_from_viewer():
     """Run estimate using area confirmed by user in the DXF viewer."""
     dxf_path      = request.form.get('dxf_path')
-    project_name  = request.form.get('project_name', 'Untitled')
-    region        = request.form.get('region', 'bangalore')
-    spec          = request.form.get('spec', 'standard')
-    floor_count   = int(request.form.get('floor_count', 1))
-    confirmed_bua = float(request.form.get('confirmed_bua', 0))
-    confirmed_cp  = float(request.form.get('confirmed_carpet', confirmed_bua * 0.70))
+    project_name  = (request.form.get('project_name') or 'Untitled').strip()
+    region        = (request.form.get('region') or 'bangalore').lower()
+    spec          = (request.form.get('spec') or 'standard').lower()
+    floor_count   = _safe_int(request.form.get('floor_count', 1))
+    confirmed_bua = _safe_float(request.form.get('confirmed_bua', 0))
+    confirmed_cp  = _safe_float(request.form.get('confirmed_carpet', confirmed_bua * 0.70))
 
     if not dxf_path or not os.path.exists(dxf_path):
-        return render_template('result.html', error='DXF file not found', estimate=None)
+        return render_template('result.html', error='DXF file session expired — please re-upload your DXF.', estimate=None)
 
     try:
-        from parsers.dxf_parser import DXFParser, PlanTypeDetector
-        from cost_engine.cost_calculator import CostCalculator
-        from cost_engine.boq_generator   import BOQGenerator
-
-        parser   = DXFParser()
-        detector = PlanTypeDetector()
-        calc     = CostCalculator()
-        boq_gen  = BOQGenerator()
-
-        plan_type = detector.detect(dxf_path)
-        features  = parser.parse(dxf_path)
-
-        if confirmed_bua > 0:
-            features['total_builtup_area_sqft'] = confirmed_bua
-            features['total_builtup_area_m2']   = round(confirmed_bua / 10.7639, 4)
-            features['carpet_area_sqft']         = confirmed_cp
-            features['total_area']               = confirmed_bua
-            features['_area_source']             = 'user-confirmed-viewer'
-
-        if floor_count > 1:
-            for k in ('total_area','total_builtup_area_sqft','carpet_area_sqft'):
-                if k in features:
-                    features[k] = round(features[k] * floor_count, 2)
-            features['floor_count'] = floor_count
-
-        estimate = calc.estimate(features, plan_type, region, spec, include_gst=True)
-        estimate.update({
-            'file_name':    os.path.basename(dxf_path),
-            'project_name': project_name,
-            'floor_count':  floor_count,
-        })
-
-        from datetime import datetime
-        ts      = datetime.now().strftime('%Y%m%d_%H%M%S')
-        safe_nm = ''.join(c if c.isalnum() else '_' for c in project_name)
-        boq_rows = boq_gen.generate(estimate)
-
-        try:
-            from reports.pdf_report   import generate_pdf_report
-            from reports.excel_report import generate_excel_report
-            generate_pdf_report(estimate, boq_rows, f'{safe_nm}_{ts}.pdf', project_name)
-            generate_excel_report(estimate, boq_rows, f'{safe_nm}_{ts}.xlsx', project_name)
-            estimate['pdf_report']   = f'{safe_nm}_{ts}.pdf'
-            estimate['excel_report'] = f'{safe_nm}_{ts}.xlsx'
-        except Exception as rep_err:
-            logger.warning("Report error: %s", rep_err)
-
-        estimate['boq_rows'] = boq_rows
+        estimate = _build_dxf_estimate(
+            dxf_path,
+            os.path.basename(dxf_path),
+            project_name,
+            floor_count=floor_count,
+            plan_type_ov='auto',
+            region=region,
+            spec=spec,
+            include_gst=True,
+            include_reports=True,
+            confirmed_bua=confirmed_bua,
+            confirmed_cp=confirmed_cp,
+        )
         return render_template('result.html', estimate=estimate, error=None)
-
     except Exception as e:
-        logger.error("predict_from_viewer error: %s", e)
+        logger.error("predict_from_viewer error: %s\n%s", e, traceback.format_exc())
         return render_template('result.html', error=f'Estimation error: {e}', estimate=None)
 
 

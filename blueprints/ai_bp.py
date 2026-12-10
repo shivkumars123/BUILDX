@@ -170,3 +170,23 @@ def api_ai_bim_build():
     except Exception as e:
         logger.error("AI BIM build error: %s", e)
         return jsonify({'status': 'error', 'error': str(e)}), 500
+
+
+@ai_bp.route('/api/ai/site-draft', methods=['POST'])
+def api_ai_site_draft():
+    """Phase 6 grounded engineering draft generator (DPR / RFI / NCR / HIRA / CPM recovery)."""
+    if not _check_ai_rate():
+        return jsonify({'status': 'error', 'error': 'Rate limit exceeded (30 requests/min). Please wait.'}), 429
+    data = request.get_json(silent=True) or {}
+    draft_type = str(data.get('draft_type', 'dpr')).strip().lower()
+    if draft_type not in ('dpr', 'rfi', 'ncr', 'hira', 'recovery'):
+        return jsonify({'status': 'error', 'error': f'Unsupported draft_type: {draft_type}'}), 400
+    notes = str(data.get('notes', '')).strip()
+    ctx = data.get('context') if isinstance(data.get('context'), dict) else {}
+    try:
+        from civil_suite.ai_engine import generate_site_draft
+        result = generate_site_draft(draft_type, ctx, notes=notes)
+        return jsonify({'status': 'success', 'draft_type': draft_type, **result})
+    except Exception as e:
+        logger.error("AI site draft error: %s", e)
+        return jsonify({'status': 'error', 'error': str(e)}), 500

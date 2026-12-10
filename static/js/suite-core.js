@@ -424,6 +424,18 @@
   }
 
   if (uf) {
+    let progTimer = null;
+    const resetUploadUi = () => {
+      if (progTimer) { clearInterval(progTimer); progTimer = null; }
+      const pb = document.getElementById('progress-bar');
+      const sb = document.getElementById('submit-btn');
+      const pf = document.getElementById('progress-fill');
+      if (pb) pb.style.display = 'none';
+      if (pf) pf.style.width = '0%';
+      if (sb) { sb.disabled = false; sb.textContent = '🚀 Open in DXF Viewer & Estimate'; }
+    };
+    window.addEventListener('pageshow', resetUploadUi);
+
     uf.addEventListener('submit', (e) => {
       if (!fi || !fi.files || !fi.files.length) {
         e.preventDefault();
@@ -443,7 +455,8 @@
       if (pb) pb.style.display = 'block';
       if (sb) { sb.disabled = true; sb.textContent = '⏳ Processing…'; }
       let w = 0;
-      setInterval(() => {
+      if (progTimer) clearInterval(progTimer);
+      progTimer = setInterval(() => {
         w = Math.min(w + Math.random() * 12, 90);
         if (pf) pf.style.width = w + '%';
       }, 400);

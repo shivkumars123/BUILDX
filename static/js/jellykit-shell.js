@@ -97,11 +97,12 @@
     { id: 'ai-presets', num: '49', cat: 'ai', icon: '⚡', title: 'IS-456 / M25 / NBC Prompts', desc: 'One-tap reference prompts for IS-456 detailing, IS-10262 M25 & NBC-2016.', tabId: 'tab-ai', focusSelector: '#ai-balancer-strip', keywords: 'm25 is10262 nbc 2016 is456 mix design' },
     { id: 'ai-vault', num: '50', cat: 'ai', icon: '☁️', title: 'Firebase Cloud History Vault', desc: 'Review synced AI chats, DXF/IFC/photo uploads, tool runs & cloud projects.', action: () => document.getElementById('open-cloud-history-btn')?.click(), keywords: 'firebase cloud history uploads sessions firestore' },
     { id: 'ai-new-chat', num: '51', cat: 'ai', icon: '💬', title: 'Saved AI Chat Sessions', desc: 'Switch between or start new cloud-persisted engineering conversations.', tabId: 'tab-ai', focusSelector: '#ai-session-select', keywords: 'saved chats session history firestore' },
+    { id: 'ai-site-draft', num: '52', cat: 'ai', icon: '✍️', title: 'AI Site & Recovery Drafter', desc: 'Generate grounded DPR, RFI, NCR, HIRA safety & CPM delay recovery drafts.', action: () => window.runAIDraftGenerator?.('dpr', window.getSiteAIContext?.(), 'AI Site Document Drafter'), keywords: 'ai draft dpr rfi ncr hira recovery method statement' },
 
     // About & Community
-    { id: 'abt-mission', num: '52', cat: 'about', icon: 'ℹ️', title: 'About BUILDX Mission', desc: 'Learn the free-for-all civil software philosophy and engineering roadmap.', tabId: 'tab-about', keywords: 'about mission free civil software buildx' },
-    { id: 'abt-auth', num: '53', cat: 'about', icon: '🔐', title: 'Sign In (Google / Apple / SMS)', desc: 'Connect Email, Google, Apple, or Phone OTP for cross-device Firebase sync.', action: () => document.getElementById('auth-open-btn')?.click(), keywords: 'login sign in account google apple phone otp firebase' },
-    { id: 'abt-feedback', num: '54', cat: 'about', icon: '🚀', title: 'Feedback & Feature Board', desc: 'Vote on upcoming civil tools or submit bug reports straight to Firestore.', tabId: 'tab-about', focusSelector: '#fb-title', keywords: 'feedback bug report feature request board' }
+    { id: 'abt-mission', num: '53', cat: 'about', icon: 'ℹ️', title: 'About BUILDX Mission', desc: 'Learn the free-for-all civil software philosophy and engineering roadmap.', tabId: 'tab-about', keywords: 'about mission free civil software buildx' },
+    { id: 'abt-auth', num: '54', cat: 'about', icon: '🔐', title: 'Sign In (Google / Apple / SMS)', desc: 'Connect Email, Google, Apple, or Phone OTP for cross-device Firebase sync.', action: () => document.getElementById('auth-open-btn')?.click(), keywords: 'login sign in account google apple phone otp firebase' },
+    { id: 'abt-feedback', num: '55', cat: 'about', icon: '🚀', title: 'Feedback & Feature Board', desc: 'Vote on upcoming civil tools or submit bug reports straight to Firestore.', tabId: 'tab-about', focusSelector: '#fb-title', keywords: 'feedback bug report feature request board' }
   ];
 
   const state = {
@@ -665,6 +666,8 @@
           onRun: () => {
             launchTool('est-dxf');
             setTimeout(() => {
+              const pn = document.getElementById('project_name');
+              if (pn && !pn.value.trim()) pn.value = file.name.replace(/\.dxf$/i, '');
               assignFileToInput('#file-input', file);
               document.getElementById('upload-form')?.requestSubmit?.();
             }, 80);

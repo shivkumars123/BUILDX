@@ -1,10 +1,10 @@
 import os, math, logging, re, collections
 logger = logging.getLogger(__name__)
 
+os.environ.setdefault("EZDXF_DISABLE_FONT_MANAGER", "1")
 try:
     import ezdxf
     EZDXF_AVAILABLE = True
-    os.environ["EZDXF_DISABLE_FONT_MANAGER"] = "1"
 except ImportError:
     EZDXF_AVAILABLE = False
     logger.warning("ezdxf not found — using fallback parser")

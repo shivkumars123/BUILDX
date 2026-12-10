@@ -718,6 +718,18 @@
     spotPoints,
   });
 
+  window.getSurveyAIContext = () => ({
+    project_name: document.getElementById('trav-project-name')?.value || 'ConstructAI Site Survey',
+    traverse: traverseResult || {},
+    levelling: levelResult || {},
+    earthwork: surfaceResult || {},
+    counts: {
+      traverse_legs: traverseLegs.length,
+      level_stations: levelRows.length,
+      spot_levels: spotPoints.length,
+    },
+  });
+
   window.loadSurveyState = (st) => {
     if (!st || typeof st !== 'object') return;
     if (Array.isArray(st.traverseLegs) && st.traverseLegs.length) traverseLegs = st.traverseLegs;

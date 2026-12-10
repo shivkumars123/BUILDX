@@ -304,16 +304,191 @@ MODULE_PROMPTS = {
         "2. Suggest practical fast-tracking / crashing opportunities and float utilization.\n"
         "3. Flag cashflow peaks and Indian site risks (monsoon, curing periods, long-lead MEP procurement)."
     ),
+    'site': (
+        "Audit these Construction Site Ops logs (DPR, WIR, RFI, NCR, Pour Cards, Concrete Cubes & HIRA) as a Senior QA/QC & HSE Manager:\n"
+        "1. Evaluate daily manpower productivity trends, weather/machinery hindrances, and stalled open RFIs/NCRs.\n"
+        "2. Verify concrete pour cube strength against IS-456:2000 Cl. 16.1 / IS-516 acceptance criteria and check curing/slump notes.\n"
+        "3. Prioritize High-Risk HIRA hazards (>= 12 score) with hierarchy-of-controls PPE & engineering mitigations.\n"
+        "4. State assumptions, clause references, and mandatory Site Engineer sign-off disclaimer."
+    ),
+    'survey': (
+        "Inspect this Surveying & Geomatics dataset (Bowditch/Transit Traverse, Levelling RL Sheet, Contours & Cut/Fill Volumes) as a Senior Geomatics Engineer:\n"
+        "1. Check linear misclosure and relative precision against urban/control survey standards (1:3000 to 1:10000).\n"
+        "2. Verify Levelling arithmetic check (Sum BS - Sum FS vs Last RL - First RL) and identify potential rod-reading/turning-point anomalies.\n"
+        "3. Assess Cut vs Fill earthwork balance, net borrow/spoils (m3), and haul-optimization opportunities."
+    ),
+    'specialized': (
+        "Review these Specialized Civil Engineering calculations (IS-6403 Geotech, Retaining Wall Stability, Manning/CPHEEO Hydraulics, IRC:37/73 Highways, ECBC Building Physics):\n"
+        "1. Check geotechnical bearing capacity safety factors, water-table reduction sensitivity, and retaining wall overturning/sliding >= 1.5 FOS margins.\n"
+        "2. Verify Manning flow velocities (0.6-3.0 m/s self-cleansing range) and WTP/STP hydraulic retention parameters.\n"
+        "3. Validate IRC:37/73 stopping sight distance & design MSA pavement thickness, and ECBC wall U-value / NBC-2016 ventilation >= 10% ratios.\n"
+        "4. Explicitly call out boundary limits and laboratory soil/traffic test verification requirements."
+    ),
+    'indian': (
+        "Audit these Indian Construction Ecosystem financials (CPWD DSR 2023 vs State PWD SOR, Works Contract GST, Tender Variance, RA Bill Deductions & RERA 70/30 Escrow):\n"
+        "1. Explain regional rate drivers between CPWD base DSR and selected State PWD multiplier / local cost index.\n"
+        "2. Review tender bid variance (flagging Abnormally Low Bids < -15% requiring Additional Performance Security justification).\n"
+        "3. Verify RA Bill statutory deductions (IT TDS 194C, GST-TDS 2%, BOCW Cess 1%, Retention) and RERA 70% Escrow withdrawal headroom.\n"
+        "4. Include compliance disclaimer requiring Chartered Accountant / Legal Contract review before billing."
+    ),
 }
 
 
+def build_grounded_snapshot(module: str, data: dict) -> dict:
+    """Compute verified deterministic engineering checks directly from live BUILDX outputs."""
+    mod = (module or 'estimation').lower()
+    d = data if isinstance(data, dict) else {}
+    checks = []
+    standards = []
+    assumptions = []
+
+    if mod == 'estimation':
+        standards = ['IS-456:2000', 'NBC-2016', 'CPWD DSR 2023', 'ICE Carbon v3.0']
+        area = _f(d.get('builtup_area_sqft') or d.get('total_builtup_area_sqft'))
+        cost = _f(d.get('total_cost'))
+        psf = _f(d.get('cost_per_sqft'))
+        if area > 0:
+            checks.append(f"Built-up Area: {area:,.1f} sqft")
+        if cost > 0:
+            checks.append(f"Estimated Base Cost: INR {cost:,.0f} ({psf:,.0f}/sqft)")
+        assumptions.append('Rates reflect configured regional index & market price overrides.')
+
+    elif mod == 'drawing':
+        standards = ['NBC-2016 Part 3 & Part 8', 'IS-962 CAD Conventions']
+        ents = d.get('entities') if isinstance(d.get('entities'), list) else []
+        checks.append(f"Active 2D Entities: {len(ents)} ({d.get('unit', 'm')})")
+        if d.get('builtup_area_sqft'):
+            checks.append(f"Computed CAD Footprint: {_f(d.get('builtup_area_sqft')):,.1f} sqft")
+
+    elif mod == 'modeling':
+        standards = ['IS-456:2000', 'IS-2502:1963', 'IS-1893:2016']
+        bbs = d.get('bbs') or {}
+        if bbs.get('total_steel_kg'):
+            checks.append(f"Total Rebar Weight (IS-2502): {_f(bbs.get('total_steel_kg')):,.1f} kg")
+        clashes = d.get('clashes') or {}
+        if 'total_clashes' in clashes:
+            cnt = int(_f(clashes.get('total_clashes')))
+            checks.append(f"BIM Clash Check: {cnt} conflict(s) detected" if cnt else "BIM Clash Check: 0 clashes detected")
+
+    elif mod == 'structural':
+        standards = ['IS-456:2000', 'IS-800:2007', 'IS-1893:2016 Cl. 7.11.1', 'IS-875 Part 3']
+        et = d.get('etabs') if isinstance(d.get('etabs'), dict) else (d if 'max_drift_ratio' in d else {})
+        if et.get('max_drift_ratio') is not None:
+            drift = _f(et.get('max_drift_ratio'))
+            ok = drift <= 0.004
+            checks.append(f"ETABS Max Storey Drift: {drift:.5f} vs IS-1893 limit 0.00400 ({'PASS' if ok else 'EXCEEDS'})")
+        fea = d.get('fea') if isinstance(d.get('fea'), dict) else d
+        if fea.get('max_displacement_mm') is not None:
+            checks.append(f"Max Nodal Deflection: {_f(fea.get('max_displacement_mm')):.2f} mm")
+
+    elif mod == 'planning':
+        standards = ['CPM Precedence Method', 'PMI EVM Practice Standard']
+        if d.get('project_duration_days'):
+            checks.append(f"Project Duration: {_f(d.get('project_duration_days')):.1f} days")
+        evm = d.get('evm') or {}
+        if evm.get('cpi') is not None and evm.get('spi') is not None:
+            cpi, spi = _f(evm.get('cpi'), 1.0), _f(evm.get('spi'), 1.0)
+            checks.append(f"EVM Health: CPI={cpi:.2f} ({'Under Budget' if cpi >= 1 else 'Over Budget'}), SPI={spi:.2f} ({'On/Ahead' if spi >= 1 else 'Behind Schedule'})")
+
+    elif mod == 'site':
+        standards = ['IS-456:2000 Cl. 16 (Cube Acceptance)', 'IS-1200', 'BOCW HSE Guidelines']
+        recs = d.get('records') if isinstance(d.get('records'), list) else []
+        open_qa = int(_f(d.get('openIssues') or sum(1 for r in recs if r.get('record_type') in ('rfi', 'ncr') and str(r.get('status', '')).lower() in ('open', 'pending'))))
+        pours = int(_f(d.get('pourCount') or sum(1 for r in recs if r.get('record_type') == 'pour')))
+        high_hira = sum(1 for r in recs if r.get('record_type') == 'hira' and _f((r.get('data') or {}).get('risk_score')) >= 12)
+        checks.append(f"Logged Site Records: {int(_f(d.get('recordsCount') or len(recs)))} | Open RFI/NCR: {open_qa} | Pours: {pours}")
+        if high_hira:
+            checks.append(f"High-Risk HIRA Activities (score >= 12): {high_hira} requiring immediate engineering controls")
+        if d.get('latestCrew'):
+            checks.append(f"Latest Site Crew Strength: {int(_f(d.get('latestCrew')))} workers")
+
+    elif mod == 'survey':
+        standards = ['Survey of India Traverse Accuracy Norms', 'Bowditch & Transit Rules']
+        trav = d.get('traverse') if isinstance(d.get('traverse'), dict) else {}
+        if trav.get('linear_misclosure_m') is not None:
+            checks.append(f"Traverse Misclosure: {_f(trav.get('linear_misclosure_m')):.4f} m ({trav.get('relative_precision_str', 'N/A')})")
+        lvl = d.get('levelling') if isinstance(d.get('levelling'), dict) else {}
+        if 'arithmetic_check_ok' in lvl:
+            checks.append(f"Levelling Arithmetic Check: {'PASS' if lvl.get('arithmetic_check_ok') else 'MISMATCH'}")
+        ew = d.get('earthwork') if isinstance(d.get('earthwork'), dict) else {}
+        if ew.get('cut_volume_m3') is not None or ew.get('fill_volume_m3') is not None:
+            checks.append(f"Earthwork Volume: Cut {_f(ew.get('cut_volume_m3')):,.1f} m3 vs Fill {_f(ew.get('fill_volume_m3')):,.1f} m3")
+
+    elif mod == 'specialized':
+        standards = ['IS-6403:1981', 'Rankine Earth Pressure', 'CPHEEO Sewerage/Water', 'IRC:37-2018', 'ECBC 2017']
+        geo = d.get('geotech') or {}
+        if geo.get('q_net_safe_kpa') is not None:
+            checks.append(f"Geotech Net Safe SBC (IS-6403): {_f(geo.get('q_net_safe_kpa')):.1f} kPa (settlement {_f(geo.get('estimated_settlement_mm')):.1f} mm)")
+        rw = d.get('retaining') or {}
+        if rw.get('fos_overturning') is not None:
+            checks.append(f"Retaining Wall FOS: Overturning {_f(rw.get('fos_overturning')):.2f} | Sliding {_f(rw.get('fos_sliding')):.2f}")
+        hyd = d.get('hydraulics') or {}
+        if hyd.get('velocity_m_s') is not None:
+            v = _f(hyd.get('velocity_m_s'))
+            checks.append(f"Manning Channel Velocity: {v:.2f} m/s ({'Self-cleansing OK' if 0.6 <= v <= 3.0 else 'Check scour/silting range 0.6-3.0 m/s'})")
+        phy = d.get('physics') or {}
+        if phy.get('wall_u_value_w_m2k') is not None:
+            checks.append(f"Envelope Thermal U-Value: {_f(phy.get('wall_u_value_w_m2k')):.2f} W/m2K ({'ECBC OK' if phy.get('ecbc_u_compliant') else 'Exceeds ECBC 0.44'})")
+
+    elif mod == 'indian':
+        standards = ['CPWD DSR 2023', 'State PWD SSR', 'GST SAC 9954', 'RERA Act Sec. 4(2)(l)(D)']
+        comp = d.get('dsr_comparison') or {}
+        if comp.get('cpwd_total_inr') is not None:
+            checks.append(f"CPWD DSR Base: INR {_f(comp.get('cpwd_total_inr')):,.0f} vs State SOR: INR {_f(comp.get('state_total_inr')):,.0f}")
+        ev = d.get('tender_evaluation') or {}
+        rr = ev.get('rera_escrow') or {}
+        if 'compliant' in rr:
+            checks.append(f"RERA 70/30 Escrow Status: {'COMPLIANT' if rr.get('compliant') else 'OVERDRAWN'} (Eligible balance INR {_f(rr.get('eligible_balance_to_withdraw_inr')):,.0f})")
+
+    if not checks:
+        checks.append(f"Workspace snapshot attached for {mod} review; verify numerical inputs and units before sign-off.")
+    assumptions.append('Preliminary engineering assistance only; licensed Civil/Structural Engineer approval required.')
+    return {'module': mod, 'checks': checks, 'standards': standards, 'assumptions': assumptions}
+
+
+def _build_deterministic_audit(module: str, data: dict, question: str = '', err_note: str = '') -> dict:
+    """Grounded deterministic fallback when live Gemini API calls are offline or unavailable."""
+    snap = build_grounded_snapshot(module, data or {})
+    lines = [
+        f"## Grounded Engineering Review ({snap['module'].upper()})",
+        f"**Applicable Standards:** {', '.join(snap['standards'])}" if snap['standards'] else "",
+        "",
+        "### Verified Numerical Checks",
+        *[f"- {c}" for c in snap['checks']],
+        "",
+        "### Engineering Assumptions & Limitations",
+        *[f"- {a}" for a in snap['assumptions']],
+    ]
+    if question:
+        lines.extend(["", f"### Query Context", f"- Focus: {question}"])
+    if err_note:
+        lines.extend(["", f"_Live LLM unavailable ({err_note}); returned verified local engineering checks instead._"])
+    return {
+        'text': '\n'.join(ln for ln in lines if ln is not None),
+        'model': 'grounded-deterministic',
+        'key_slot': 0,
+        'pool_size': len(_balancer._keys),
+        'grounded_checks': snap['checks'],
+    }
+
+
 def analyze_module_context(module: str, data: dict, question: str = '') -> dict:
-    """Run domain-specific AI engineering review on live output from any ConstructAI module."""
+    """Run grounded domain-specific AI engineering review on live output from any BUILDX module."""
     mod_key = (module or 'estimation').lower()
     base_prompt = MODULE_PROMPTS.get(mod_key, MODULE_PROMPTS['estimation'])
+    snapshot = build_grounded_snapshot(mod_key, data or {})
     if question:
         base_prompt = f"{base_prompt}\n\nAdditional Engineer Focus:\n{question}"
-    return ask_engineering_ai(base_prompt, context={'module': mod_key, 'data': data})
+    try:
+        res = ask_engineering_ai(
+            base_prompt,
+            context={'module': mod_key, 'verified_checks': snapshot, 'data': data},
+        )
+        res['grounded_checks'] = snapshot['checks']
+        return res
+    except RuntimeError as exc:
+        logger.warning("analyze_module_context falling back to deterministic check: %s", exc)
+        return _build_deterministic_audit(mod_key, data or {}, question=question, err_note=str(exc)[:140])
 
 
 def _extract_json_object(raw_text: str) -> dict:
@@ -848,3 +1023,51 @@ def apply_bim_prompt_edits(prompt_text: str, bim_elements: list, building_inputs
         'pool_size': res.get('pool_size'),
         'model': res.get('model'),
     }
+
+
+DRAFT_TEMPLATES = {
+    'dpr': "Draft a structured Daily Progress Report (DPR) Executive Summary including Date, Workforce & Machinery Utilization, Physical Progress vs Target, Material Consumption, Delays/Hindrances, and Next-24h Priority Actions.",
+    'rfi': "Draft a formal Request for Information (RFI) including RFI Reference, Structural/Architectural Drawing Clash or Ambiguity Statement, Applicable IS/NBC Code Clause, Contractor Proposed Detail, and Consultant Action Required.",
+    'ncr': "Draft a formal Non-Conformance Report (NCR) including Defect Description, Root Cause Analysis, Referenced Tolerance/IS Standard (IS-456/IS-1200), Immediate Containment, Structural Remediation Proposal, and Re-Inspection Criteria.",
+    'hira': "Draft a Hazard Identification & Risk Assessment (HIRA) Method Statement listing Activity Steps, Hazards, Pre-Control Risk Rating, Engineering/PPE Controls per BOCW Rules, Emergency Rescue Plan, and Toolbox Talk Checklist.",
+    'recovery': "Draft a CPM Delay Recovery & Crashing Action Plan highlighting Critical Path Activities (Total Float = 0), Selective Resource Crashing / Overlap Shifts, Trade Sequence Adjustments, Cost Impact Notice, and Weekly Milestone Targets.",
+}
+
+
+def generate_site_draft(draft_type: str, context: dict = None, notes: str = '') -> dict:
+    """Generate structured grounded construction site / planning documentation drafts."""
+    dtype = (draft_type or 'dpr').lower().strip()
+    mod = 'planning' if dtype == 'recovery' else 'site'
+    snapshot = build_grounded_snapshot(mod, context or {})
+    instruction = DRAFT_TEMPLATES.get(dtype, DRAFT_TEMPLATES['dpr'])
+    prompt = (
+        f"{instruction}\n\nVerified Workspace Summary:\n"
+        + "\n".join(f"- {c}" for c in snapshot['checks'])
+        + (f"\n\nField Notes / Instructions:\n{notes}" if notes else "")
+    )
+    try:
+        res = ask_engineering_ai(prompt, context={'draft_type': dtype, 'verified_checks': snapshot, 'data': context or {}})
+        res['grounded_checks'] = snapshot['checks']
+        return res
+    except RuntimeError as exc:
+        logger.warning("generate_site_draft offline fallback (%s): %s", dtype, exc)
+        fallback_lines = [
+            f"## Structured {dtype.upper()} Draft (Grounded Template)",
+            f"**Standards:** {', '.join(snapshot['standards'])}",
+            "",
+            "### Observed Workspace Metrics",
+            *[f"- {c}" for c in snapshot['checks']],
+            "",
+            f"### Draft Notes ({dtype.upper()})",
+            f"- Engineer Input: {notes or 'Standard shift log / pending inspection details'}",
+            "- Verification: Inspect drawings, rebar cover, concrete slump/cube logs, and site safety controls before execution.",
+            "",
+            f"_Offline grounded template generated ({str(exc)[:120]}); verify and sign by Site/Project Engineer._",
+        ]
+        return {
+            'text': '\n'.join(fallback_lines),
+            'model': 'grounded-deterministic',
+            'key_slot': 0,
+            'pool_size': len(_balancer._keys),
+            'grounded_checks': snapshot['checks'],
+        }

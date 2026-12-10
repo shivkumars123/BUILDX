@@ -220,6 +220,8 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     });
 
+    window.getSpecializedAIContext = () => ({ ...specResults });
+
     runGeotech();
     runRetainingWall();
     runHydraulics();
@@ -233,6 +235,8 @@
   const indPanel = document.getElementById('panel-indian-codes');
   if (indPanel) {
     let dsrItems = [];
+    let lastDsrComp = null;
+    let lastTenderEval = null;
 
     const iBtns = indPanel.querySelectorAll('[data-ind-sub]');
     const iIds = ['dsr', 'tender', 'codes'];
@@ -298,6 +302,7 @@
       const data = await safeJson(res);
       if (data.status !== 'success') return;
       const comp = data.comparison;
+      lastDsrComp = comp;
       const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
       set('ind-kpi-cpwd', `₹ ${Math.round(comp.cpwd_total_inr).toLocaleString()}`);
       set('ind-kpi-state', `₹ ${Math.round(comp.state_total_inr).toLocaleString()}`);
@@ -372,6 +377,7 @@
       const data = await safeJson(res);
       if (data.status !== 'success') return;
       const ev = data.evaluation;
+      lastTenderEval = ev;
       const t = ev.tender, ra = ev.ra_bill, rr = ev.rera_escrow;
       const out = document.getElementById('tnd-out');
       if (out) {
@@ -383,6 +389,13 @@
       }
     }
     document.getElementById('tnd-rera-form')?.addEventListener('submit', (e) => { e.preventDefault(); runTenderGstRera(); });
+
+    window.getIndianCodesAIContext = () => ({
+      state_code: document.getElementById('ind-state-select')?.value || 'karnataka_pwd',
+      cost_index_pct: Number(document.getElementById('ind-cost-index')?.value || 0),
+      dsr_comparison: lastDsrComp || {},
+      tender_evaluation: lastTenderEval || {},
+    });
 
     initIndianCatalog();
     runTenderGstRera();

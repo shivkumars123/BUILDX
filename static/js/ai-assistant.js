@@ -145,11 +145,28 @@
 
   function gatherSelectedContext(key) {
     if (!key || key === 'none') return null;
+    if (key === 'all') {
+      return {
+        estimation: window.__lastQuickEstimate || null,
+        drawing: window.getCADContext ? window.getCADContext(120) : null,
+        modeling: window.getModelingAnalysis ? window.getModelingAnalysis() : null,
+        structural: { fea: window.getFEAContext?.(), etabs: window.getETABSContext?.() },
+        planning: window.getPlanningSchedule ? window.getPlanningSchedule() : null,
+        site: window.getSiteAIContext ? window.getSiteAIContext() : null,
+        survey: window.getSurveyAIContext ? window.getSurveyAIContext() : null,
+        specialized: window.getSpecializedAIContext ? window.getSpecializedAIContext() : null,
+        indian: window.getIndianCodesAIContext ? window.getIndianCodesAIContext() : null,
+      };
+    }
     if (key === 'estimation') return window.__lastQuickEstimate || null;
     if (key === 'drawing') return window.getCADContext ? window.getCADContext() : null;
     if (key === 'modeling') return window.getModelingAnalysis ? window.getModelingAnalysis() : null;
     if (key === 'structural') return { fea: window.getFEAContext?.(), etabs: window.getETABSContext?.() };
     if (key === 'planning') return window.getPlanningSchedule ? window.getPlanningSchedule() : null;
+    if (key === 'site') return window.getSiteAIContext ? window.getSiteAIContext() : null;
+    if (key === 'survey') return window.getSurveyAIContext ? window.getSurveyAIContext() : null;
+    if (key === 'specialized') return window.getSpecializedAIContext ? window.getSpecializedAIContext() : null;
+    if (key === 'indian') return window.getIndianCodesAIContext ? window.getIndianCodesAIContext() : null;
     return null;
   }
 
@@ -297,11 +314,21 @@
       });
       const data = await parseJsonSafe(res);
       if (data.status !== 'success') throw new Error(data.error || 'AI review failed');
+      const slotLabel = data.key_slot > 0
+        ? `Balanced Key Slot ${data.key_slot}/${data.pool_size}`
+        : 'Verified Deterministic Checks';
+      const checksHtml = Array.isArray(data.grounded_checks) && data.grounded_checks.length
+        ? `<div class="alert alert-info" style="margin-bottom:12px">
+            <strong>Verified BUILDX Checks:</strong>
+            <ul style="margin:6px 0 0 18px;font-size:0.83rem">${data.grounded_checks.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>
+          </div>`
+        : '';
       bodyEl.innerHTML = `
         <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
           <span class="status-pill status-info">${escapeHtml(data.model)}</span>
-          <span class="status-pill status-pass">Balanced Key Slot ${data.key_slot}/${data.pool_size}</span>
+          <span class="status-pill status-pass">${escapeHtml(slotLabel)}</span>
         </div>
+        ${checksHtml}
         <div style="font-size:0.9rem;line-height:1.6">${formatMarkdownSafe(data.text)}</div>
         <div class="alert alert-info" style="margin-top:14px;margin-bottom:0">
           ⚠️ AI provides preliminary engineering assistance only. Final structural safety, BOQ procurement, and site sign-off require review by a licensed Civil/Structural Engineer.
@@ -319,6 +346,75 @@
     } catch (err) {
       bodyEl.innerHTML = `<div class="alert" style="background:#fee2e2;border-inline-start:4px solid #dc2626">${escapeHtml(err.message)}</div>`;
     }
+  };
+
+  window.runAIDraftGenerator = function (defaultType = 'dpr', payloadData = null, titleText = '') {
+    const dlg = document.getElementById('ai-review-dialog');
+    const titleEl = document.getElementById('ai-review-title');
+    const bodyEl = document.getElementById('ai-review-body');
+    if (!dlg || !bodyEl) return;
+
+    if (titleEl) titleEl.textContent = '✍️ ' + (titleText || 'AI Grounded Site & Recovery Drafter');
+    bodyEl.innerHTML = `
+      <form id="ai-draft-form" style="display:flex;flex-direction:column;gap:12px">
+        <div class="form-grid" style="margin-bottom:0">
+          <div class="form-group">
+            <label for="ai-draft-type">Document Template</label>
+            <select id="ai-draft-type">
+              <option value="dpr" ${defaultType === 'dpr' ? 'selected' : ''}>📋 Daily Progress Report (DPR)</option>
+              <option value="rfi" ${defaultType === 'rfi' ? 'selected' : ''}>📝 Request for Information (RFI)</option>
+              <option value="ncr" ${defaultType === 'ncr' ? 'selected' : ''}>⚠️ Non-Conformance Report (NCR)</option>
+              <option value="hira" ${defaultType === 'hira' ? 'selected' : ''}>🦺 HIRA Safety Method Statement</option>
+              <option value="recovery" ${defaultType === 'recovery' ? 'selected' : ''}>📅 CPM Delay Recovery Plan</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:2 1 260px">
+            <label for="ai-draft-notes">Field Observations / Issue Notes</label>
+            <input type="text" id="ai-draft-notes" placeholder="e.g. Slab pour 2nd floor delayed 3h by pump, 18mm slump verified, Grid B-3 beam cover check"/>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="submit" class="btn btn-primary btn-sm" id="ai-draft-go">✨ Generate Grounded Draft</button>
+          <span class="hint">Attaches active workspace records automatically.</span>
+        </div>
+      </form>
+      <div id="ai-draft-out" style="margin-top:14px"></div>`;
+    dlg.showModal();
+
+    document.getElementById('ai-draft-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const dtype = document.getElementById('ai-draft-type')?.value || 'dpr';
+      const notes = document.getElementById('ai-draft-notes')?.value || '';
+      const out = document.getElementById('ai-draft-out');
+      const goBtn = document.getElementById('ai-draft-go');
+      const ctx = payloadData || (dtype === 'recovery' ? window.getPlanningSchedule?.() : window.getSiteAIContext?.()) || {};
+      if (goBtn) { goBtn.disabled = true; goBtn.textContent = '⏳ Drafting…'; }
+      if (out) out.innerHTML = '<div class="alert alert-info">Drafting grounded site engineering report…</div>';
+      try {
+        const res = await fetch('/api/ai/site-draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ draft_type: dtype, context: ctx, notes }),
+        });
+        const data = await parseJsonSafe(res);
+        if (data.status !== 'success') throw new Error(data.error || 'Draft failed');
+        if (out) {
+          out.innerHTML = `
+            <div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap">
+              <span class="status-pill status-info">${escapeHtml(data.model)}</span>
+              <button type="button" class="btn btn-outline btn-sm" id="ai-draft-copy-btn">📋 Copy Draft</button>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:0.88rem;line-height:1.58">${formatMarkdownSafe(data.text)}</div>`;
+          document.getElementById('ai-draft-copy-btn')?.addEventListener('click', () => {
+            navigator.clipboard?.writeText(data.text || '');
+          });
+        }
+      } catch (err) {
+        if (out) out.innerHTML = `<div class="alert" style="background:#fee2e2">${escapeHtml(err.message)}</div>`;
+      } finally {
+        if (goBtn) { goBtn.disabled = false; goBtn.textContent = '✨ Generate Grounded Draft'; }
+      }
+    });
   };
 
   // ── AI Text-to-2D-CAD Generator & Prompt-Based Drawing Editor ───────────────

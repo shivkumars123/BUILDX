@@ -411,3 +411,109 @@ def test_jellykit_shell_directory_and_cmd_palette():
     js_resp = client.get('/static/js/jellykit-shell.js')
     assert js_resp.status_code == 200
     assert 'BUILDX_CATALOG' in js_resp.get_data(as_text=True)
+
+
+def test_dxf_to_estimation_routes_crlf_and_edge_cases():
+    import io
+    import ezdxf
+
+    doc = ezdxf.new('R2010')
+    doc.header['$INSUNITS'] = 6
+    msp = doc.modelspace()
+    msp.add_lwpolyline([(0, 0), (12, 0), (12, 9), (0, 9)], close=True, dxfattribs={'layer': 'A-WALL'})
+    buf = io.StringIO()
+    doc.write(buf)
+    crlf_dxf = buf.getvalue().replace('\n', '\r\n').encode('utf-8')
+
+    client = app.test_client()
+
+    # 1. /view-dxf handles Windows CRLF DXF cleanly (200 HTML viewer, never 502/500)
+    r_view = client.post('/view-dxf', data={
+        'file': (io.BytesIO(crlf_dxf), 'villa_plan.dxf'),
+        'project_name': 'CRLF Test Plan',
+        'floor_count': '',
+    }, content_type='multipart/form-data')
+    assert r_view.status_code == 200
+    assert b'DXF Viewer' in r_view.data
+
+    # 2. /predict handles blank floor_count & produces full BOQ report cleanly
+    r_pred = client.post('/predict', data={
+        'file': (io.BytesIO(crlf_dxf), 'villa_plan.dxf'),
+        'project_name': 'Direct Estimate Test',
+        'floor_count': '',
+        'region': 'bangalore',
+        'spec': 'standard',
+    }, content_type='multipart/form-data')
+    assert r_pred.status_code == 200
+    assert b'Estimation Result' in r_pred.data
+    assert b'Estimation Error' not in r_pred.data
+
+    # 3. /view-dxf fallback when DXF has no LINES/LWPOLYLINES does NOT emit 307 redirect
+    empty_doc = ezdxf.new('R2010')
+    empty_doc.modelspace().add_circle((5, 5), 2.5, dxfattribs={'layer': 'A-COLS'})
+    ebuf = io.StringIO()
+    empty_doc.write(ebuf)
+    r_empty = client.post('/view-dxf', data={
+        'file': (io.BytesIO(ebuf.getvalue().encode('utf-8')), 'circles_only.dxf'),
+        'project_name': 'Fallback Test',
+    }, content_type='multipart/form-data')
+    assert r_empty.status_code == 200
+    assert b'Estimation Result' in r_empty.data
+
+
+def test_phase6_grounded_ai_across_all_modules(monkeypatch):
+    import civil_suite.ai_engine as ai_eng
+
+    client = app.test_client()
+
+    # Check UI hooks for Phase 4 & 5 AI integration and All-Studios context selector
+    home_html = client.get('/').get_data(as_text=True)
+    for hook in (
+        'id="site-ai-review-btn"',
+        'id="site-ai-draft-btn"',
+        'id="surv-ai-review-btn"',
+        'id="spec-ai-review-btn"',
+        'id="ind-ai-review-btn"',
+        'value="all"',
+        'value="site"',
+        'value="survey"',
+        'value="specialized"',
+        'value="indian"',
+    ):
+        assert hook in home_html
+
+    # Deterministic check: simulate external LLM unavailability to verify grounded checks & fallback
+    def _offline_gemini(*args, **kwargs):
+        raise RuntimeError('Simulated offline quota cooldown')
+
+    monkeypatch.setattr(ai_eng, '_call_gemini', _offline_gemini)
+
+    samples = {
+        'site': {'recordsCount': 5, 'openIssues': 2, 'pourCount': 1, 'latestCrew': 18, 'records': [{'record_type': 'hira', 'data': {'risk_score': 16}}]},
+        'survey': {'traverse': {'linear_misclosure_m': 0.012, 'relative_precision_str': '1 : 12500'}, 'levelling': {'arithmetic_check_ok': True}, 'earthwork': {'cut_volume_m3': 340, 'fill_volume_m3': 210}},
+        'specialized': {'geotech': {'q_net_safe_kpa': 195.4, 'estimated_settlement_mm': 12.1}, 'hydraulics': {'velocity_m_s': 1.45}},
+        'indian': {'dsr_comparison': {'cpwd_total_inr': 1200000, 'state_total_inr': 1296000}, 'tender_evaluation': {'rera_escrow': {'compliant': True, 'eligible_balance_to_withdraw_inr': 4500000}}},
+    }
+    for mod, payload in samples.items():
+        r = client.post('/api/ai/analyze-context', json={'module': mod, 'data': payload})
+        assert r.status_code == 200
+        d = r.get_json()
+        assert d['status'] == 'success'
+        assert d['model'] == 'grounded-deterministic'
+        assert len(d['grounded_checks']) >= 1
+
+    # Draft endpoint validation & generation
+    r_bad = client.post('/api/ai/site-draft', json={'draft_type': 'unknown'})
+    assert r_bad.status_code == 400
+
+    for dtype in ('dpr', 'rfi', 'ncr', 'hira', 'recovery'):
+        r_draft = client.post('/api/ai/site-draft', json={
+            'draft_type': dtype,
+            'context': samples['site'],
+            'notes': f'Phase 6 draft test {dtype}',
+        })
+        assert r_draft.status_code == 200
+        dj = r_draft.get_json()
+        assert dj['status'] == 'success'
+        assert dj['draft_type'] == dtype
+        assert len(dj['grounded_checks']) >= 1

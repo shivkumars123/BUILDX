@@ -544,6 +544,31 @@
 
   window.refreshSiteRecords = refreshRecords;
   window.getSiteOpsState = () => ({ recordsCount: records.length, qaFilter });
+  window.getSiteAIContext = () => {
+    const openQA = records.filter((r) => ['rfi', 'ncr', 'wir'].includes(r.record_type) && String(r.status || '').toLowerCase() !== 'closed');
+    const pours = records.filter((r) => r.record_type === 'pour');
+    const dprs = records.filter((r) => r.record_type === 'dpr');
+    const hiras = records.filter((r) => r.record_type === 'hira');
+    return {
+      recordsCount: records.length,
+      openIssues: openQA.length,
+      pourCount: pours.length,
+      latestCrew: Number(dprs[0]?.data?.total_crew || 0),
+      records: records.slice(0, 20).map((r) => ({
+        id: r.id,
+        record_type: r.record_type,
+        title: r.title,
+        status: r.status,
+        record_date: r.record_date,
+        data: r.data,
+      })),
+      summary: {
+        dpr_count: dprs.length,
+        open_qa_titles: openQA.slice(0, 8).map((r) => `${r.record_type.toUpperCase()}: ${r.title}`),
+        hira_count: hiras.length,
+      },
+    };
+  };
   window.loadSiteOpsState = () => { refreshRecords(); };
 
   window.addEventListener('suite:tabchange', (e) => {
