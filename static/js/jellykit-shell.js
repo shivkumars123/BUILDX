@@ -101,7 +101,7 @@
 
     // About & Community
     { id: 'abt-mission', num: '53', cat: 'about', icon: 'ℹ️', title: 'About BUILDX Mission', desc: 'Learn the free-for-all civil software philosophy and engineering roadmap.', tabId: 'tab-about', keywords: 'about mission free civil software buildx' },
-    { id: 'abt-auth', num: '54', cat: 'about', icon: '🔐', title: 'Sign In (Google / Apple / SMS)', desc: 'Connect Email, Google, Apple, or Phone OTP for cross-device Firebase sync.', action: () => document.getElementById('auth-open-btn')?.click(), keywords: 'login sign in account google apple phone otp firebase' },
+    { id: 'abt-auth', num: '54', cat: 'about', icon: '🔐', title: 'Sign In (Google / Apple / Email)', desc: 'Connect Email, Google, or Apple for cross-device Firebase sync.', action: () => document.getElementById('auth-open-btn')?.click(), keywords: 'login sign in account google apple email firebase' },
     { id: 'abt-feedback', num: '55', cat: 'about', icon: '🚀', title: 'Feedback & Feature Board', desc: 'Vote on upcoming civil tools or submit bug reports straight to Firestore.', tabId: 'tab-about', focusSelector: '#fb-title', keywords: 'feedback bug report feature request board' }
   ];
 

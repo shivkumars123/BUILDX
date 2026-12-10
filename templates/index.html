@@ -44,12 +44,7 @@
       </button>
     </div>
 
-    <div class="auth-divider">or continue with</div>
-
-    <div class="subtool-bar" role="group" aria-label="Sign-In Method" style="margin-bottom:12px;padding:5px">
-      <button type="button" class="subtool-btn active" aria-pressed="true" data-fb-channel="email" style="flex:1;font-size:0.8rem">✉️ Email / Password</button>
-      <button type="button" class="subtool-btn" aria-pressed="false" data-fb-channel="phone" style="flex:1;font-size:0.8rem">📱 Phone OTP (SMS)</button>
-    </div>
+    <div class="auth-divider">or continue with email</div>
 
     <!-- Email & Password Form -->
     <form id="fb-{{ prefix }}-email-form" data-fb-email-form style="display:flex;flex-direction:column;gap:10px">
@@ -74,31 +69,6 @@
         <button type="button" id="fb-{{ prefix }}-reset-btn" class="btn btn-outline btn-sm">Reset Password</button>
       </div>
     </form>
-
-    <!-- Phone Number + SMS OTP Verification Form -->
-    <div id="fb-{{ prefix }}-phone-wrap" hidden>
-      <form id="fb-{{ prefix }}-phone-form" data-fb-phone-form style="display:flex;flex-direction:column;gap:10px">
-        <div class="form-group">
-          <label for="fb-{{ prefix }}-phone">Mobile Number (include Country Code)</label>
-          <span id="fb-{{ prefix }}-phone-hint" class="hint">Format: E.164 e.g. +919876543210 or +16505550101</span>
-          <input type="tel" id="fb-{{ prefix }}-phone" autocomplete="tel" inputmode="tel" aria-describedby="fb-{{ prefix }}-phone-hint" required placeholder="+919876543210"/>
-        </div>
-        <div id="fb-recaptcha-{{ prefix }}" style="margin-block:2px"></div>
-        <button type="submit" id="fb-{{ prefix }}-send-otp-btn" class="btn btn-primary btn-sm">📲 Send 6-Digit SMS Code</button>
-      </form>
-
-      <form id="fb-{{ prefix }}-otp-form" data-fb-otp-form hidden style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-        <div class="form-group">
-          <label for="fb-{{ prefix }}-otp">Verification Code</label>
-          <span id="fb-{{ prefix }}-otp-hint" class="hint">Enter the 6-digit SMS code sent to your phone.</span>
-          <input type="text" id="fb-{{ prefix }}-otp" class="otp-code-input" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" aria-describedby="fb-{{ prefix }}-otp-hint" required/>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="submit" class="btn btn-success btn-sm" style="flex:1">✅ Verify &amp; Sign In</button>
-          <button type="button" class="btn btn-outline btn-sm" data-fb-change-phone>Change Number</button>
-        </div>
-      </form>
-    </div>
   </div>
 
   <!-- Signed-In Profile View -->
@@ -2531,7 +2501,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
   </div>
 </dialog>
 
-<!-- Native Modal Dialog for BUILDX Sign In / Create Account (Google · Apple · Email · Phone OTP) -->
+<!-- Native Modal Dialog for BUILDX Sign In / Create Account (Google · Apple · Email) -->
 <dialog id="auth-dialog" class="suite-dialog" style="inline-size:min(490px,95dvw);block-size:auto;max-block-size:92dvh" closedby="any" aria-labelledby="auth-dialog-title">
   <div class="dialog-inner" style="max-block-size:92dvh">
     <div class="dialog-head">
@@ -2645,7 +2615,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
     </div>
     <div style="flex:1;overflow-y:auto;padding:16px">
       <div id="ch-auth-banner" class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-        <span>Sign in with Firebase (Google, Apple, Email, or Phone OTP) to automatically store AI prompts, responses, file uploads, and activity history cleanly in Cloud Firestore.</span>
+        <span>Sign in with Firebase (Google, Apple, or Email) to automatically store AI prompts, responses, file uploads, and activity history cleanly in Cloud Firestore.</span>
         <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('cloud-history-dialog').close();document.getElementById('auth-dialog')?.showModal();">👤 Sign In</button>
       </div>
 
@@ -2716,7 +2686,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 
 <script>window.__FIREBASE_CONFIG__ = {{ firebase_config | default({}, true) | tojson }};</script>
 <script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210j"></script>
-<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210j"></script>
+<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210n"></script>
 <script src="{{ url_for('static', filename='js/drawing-cad.js') }}?v=20261210e"></script>
 <script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210k"></script>
 <script src="{{ url_for('static', filename='js/planning-cpm.js') }}?v=20261209m"></script>
@@ -2724,7 +2694,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 <script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/surveying.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/specialized-indian.js') }}?v=20261210f"></script>
-<script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261210l"></script>
+<script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261210n"></script>
 <script src="{{ url_for('static', filename='js/ai-assistant.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/workspace-projects.js') }}?v=20261210e"></script>
 </body>

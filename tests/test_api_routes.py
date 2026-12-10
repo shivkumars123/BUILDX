@@ -370,9 +370,9 @@ def test_buildx_about_feedback_and_firebase_config():
         assert 'buildx-32ba8' in html
         assert 'data-fb-google' in html
         assert 'data-fb-apple' in html
-        assert 'data-fb-phone-form' in html
-        assert 'data-fb-otp-form' in html
-        assert 'autocomplete="one-time-code"' in html
+        assert 'data-fb-email-form' in html
+        assert 'data-fb-phone-form' not in html
+        assert 'data-fb-otp-form' not in html
         assert 'viewport-fit=cover' in html
         assert 'class="mobile-dock"' in html
         assert 'id="mobile-modules-popover"' in html
@@ -390,6 +390,15 @@ def test_buildx_about_feedback_and_firebase_config():
     assert cfg['authDomain'] == 'buildx-32ba8.firebaseapp.com'
     assert cfg['apiKey']
     assert cfg['appId']
+
+    fb_js_resp = client.get('/static/js/about-feedback.js')
+    assert fb_js_resp.status_code == 200
+    fb_js = fb_js_resp.get_data(as_text=True)
+    assert 'GoogleAuthProvider' in fb_js
+    assert "OAuthProvider('apple.com')" in fb_js
+    assert 'signInWithEmailAndPassword' in fb_js
+    assert 'RecaptchaVerifier' not in fb_js
+    assert 'signInWithPhoneNumber' not in fb_js
 
 
 def test_jellykit_shell_directory_and_cmd_palette():

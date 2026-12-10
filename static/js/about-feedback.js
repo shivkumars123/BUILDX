@@ -1,12 +1,10 @@
-/* about-feedback.js — BUILDX Firebase Authentication (Email/Password, Phone SMS OTP, Google, Apple) & Cloud Firestore Feedback Module */
+/* about-feedback.js — BUILDX Firebase Authentication (Email/Password, Google, Apple) & Cloud Firestore Feedback Module */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
   getAuth,
   onAuthStateChanged,
   GoogleAuthProvider,
   OAuthProvider,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -102,22 +100,16 @@ if (widgetRoots.length || aboutPanel) {
       const localAlt = (location.hostname === '127.0.0.1' || location.hostname === '0.0.0.0')
         ? ` Or <a href="http://localhost:${esc(location.port || '5001')}${esc(location.pathname)}${esc(location.hash)}"><strong>open via localhost:${esc(location.port || '5001')}</strong></a> (pre-authorized by Firebase).`
         : '';
-      return `Domain not authorized for OAuth/Phone verification (<code>${esc(location.hostname)}</code>). Add <code>${esc(location.hostname)}</code> in <a href="${domainsUrl}" target="_blank" rel="noopener">Firebase Authorized Domains</a>.${localAlt}`;
+      return `Domain not authorized for sign-in (<code>${esc(location.hostname)}</code>). Add <code>${esc(location.hostname)}</code> in <a href="${domainsUrl}" target="_blank" rel="noopener">Firebase Authorized Domains</a>.${localAlt}`;
     }
     if (code === 'auth/operation-not-allowed') {
-      return `This sign-in provider is not saved/enabled yet in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Authentication Providers</a> (make sure you toggled <strong>Enable</strong> and clicked <strong>Save</strong>). For Phone OTP on Web, add a test number under <em>Phone numbers for testing</em> (no Android/iOS app setup needed).`;
-    }
-    if (code === 'auth/billing-not-enabled') {
-      return `Real SMS OTP requires a Firebase Blaze billing plan or a configured test number in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Phone → Phone numbers for testing</a>. Google &amp; Email Sign-In remain 100% free.`;
-    }
-    if (code === 'auth/captcha-check-failed' || code === 'auth/invalid-app-credential') {
-      return `reCAPTCHA check failed. Open via an <a href="${domainsUrl}" target="_blank" rel="noopener">Authorized Domain</a> (e.g. <code>http://localhost:5001</code>) and check the reCAPTCHA box before sending OTP.`;
+      return `This sign-in provider is not saved/enabled yet in <a href="${providersUrl}" target="_blank" rel="noopener">Firebase Authentication Providers</a> (make sure you toggled <strong>Enable</strong> and clicked <strong>Save</strong>).`;
     }
     if (code === 'permission-denied') {
       return `Firestore permission denied. Verify Cloud Firestore database exists and deploy <code>firestore.rules</code> in <a href="${firestoreUrl}" target="_blank" rel="noopener">Firebase Firestore Console</a>.`;
     }
     if (code === 'auth/popup-blocked') {
-      return 'Login popup was blocked by the browser. Allow popups for this site or sign in using Email &amp; Password or Phone OTP.';
+      return 'Login popup was blocked by the browser. Allow popups for this site or sign in using Email &amp; Password.';
     }
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return 'Sign-in window closed before completing authentication.';
@@ -125,17 +117,8 @@ if (widgetRoots.length || aboutPanel) {
     if (code === 'auth/account-exists-with-different-credential') {
       return 'An account already exists with the same email under another sign-in provider. Sign in using your existing provider first.';
     }
-    if (code === 'auth/invalid-phone-number') {
-      return 'Invalid phone number. Include country code in E.164 format, e.g. <code>+91 9876543210</code> or <code>+1 5550101234</code>.';
-    }
-    if (code === 'auth/invalid-verification-code') {
-      return 'Incorrect 6-digit SMS verification code. Check your message and try again.';
-    }
-    if (code === 'auth/code-expired') {
-      return 'That verification code expired. Click <strong>Change Phone</strong> and request a new OTP.';
-    }
-    if (code === 'auth/too-many-requests' || code === 'auth/quota-exceeded') {
-      return 'Too many verification attempts or daily Spark SMS quota (10/day) reached. Try again later or use Google / Email sign-in.';
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts temporarily blocked by Firebase. Try again in a few minutes.';
     }
     if (code === 'auth/email-already-in-use') {
       return 'An account with this email already exists. Switch to <strong>Sign In</strong> above or reset your password.';
@@ -153,7 +136,7 @@ if (widgetRoots.length || aboutPanel) {
     if (submitHint) {
       submitHint.textContent = user
         ? `Signed in as ${resolvedDisplayName(user)} — publishes directly to Cloud Firestore.`
-        : 'Sign in with Google, Apple, Email, or Phone SMS to publish.';
+        : 'Sign in with Google, Apple, or Email to publish.';
     }
   }
 
@@ -229,7 +212,6 @@ if (widgetRoots.length || aboutPanel) {
     const loggedOutEl = byId('logged-out');
     const loggedInEl = byId('logged-in');
     const modeBtns = [...rootEl.querySelectorAll('[data-fb-mode]')];
-    const channelBtns = [...rootEl.querySelectorAll('[data-fb-channel]')];
     const googleBtn = rootEl.querySelector('[data-fb-google]');
     const appleBtn = rootEl.querySelector('[data-fb-apple]');
 
@@ -243,15 +225,6 @@ if (widgetRoots.length || aboutPanel) {
     const emailSubmitBtn = byId('email-submit');
     const resetPwBtn = byId('reset-btn');
 
-    const phoneWrap = byId('phone-wrap');
-    const phoneForm = rootEl.querySelector('[data-fb-phone-form]');
-    const phoneInput = byId('phone');
-    const recaptchaHost = document.getElementById(`fb-recaptcha-${prefix}`);
-    const sendOtpBtn = byId('send-otp-btn');
-    const otpForm = rootEl.querySelector('[data-fb-otp-form]');
-    const otpInput = byId('otp');
-    const changePhoneBtn = rootEl.querySelector('[data-fb-change-phone]');
-
     const avatarEl = byId('avatar');
     const userNameEl = byId('user-name');
     const userContactEl = byId('user-contact');
@@ -259,55 +232,6 @@ if (widgetRoots.length || aboutPanel) {
     const roleSelect = rootEl.querySelector('[data-fb-role-select]');
     const saveProfileBtn = rootEl.querySelector('[data-fb-save-profile]');
     const logoutBtn = rootEl.querySelector('[data-fb-logout]');
-
-    let recaptchaVerifier = null;
-    let confirmationResult = null;
-    let otpAbortCtrl = null;
-
-    function clearRecaptcha() {
-      const prev = recaptchaVerifier;
-      if (recaptchaVerifier) {
-        try { recaptchaVerifier.clear(); } catch (_) {}
-        recaptchaVerifier = null;
-      }
-      if (window.recaptchaVerifier && window.recaptchaVerifier === prev) {
-        window.recaptchaVerifier = null;
-      }
-      if (recaptchaHost) recaptchaHost.innerHTML = '';
-    }
-
-    async function ensureRecaptcha() {
-      if (!auth || !recaptchaHost) return null;
-      if (recaptchaVerifier) return recaptchaVerifier;
-      recaptchaHost.innerHTML = '';
-      recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaHost, {
-        size: 'invisible',
-        callback: () => {},
-        'expired-callback': () => {
-          clearRecaptcha();
-          setAlert(statusEl, 'reCAPTCHA session expired. Click Send 6-Digit SMS Code again.', 'info');
-        },
-      });
-      window.recaptchaVerifier = recaptchaVerifier;
-      await recaptchaVerifier.render();
-      return recaptchaVerifier;
-    }
-
-    function abortWebOtp() {
-      if (otpAbortCtrl) {
-        otpAbortCtrl.abort();
-        otpAbortCtrl = null;
-      }
-    }
-
-    function resetPhoneFlow({ clearAlert = false } = {}) {
-      abortWebOtp();
-      confirmationResult = null;
-      if (phoneForm) phoneForm.hidden = false;
-      if (otpForm) otpForm.hidden = true;
-      if (otpInput) otpInput.value = '';
-      if (clearAlert) setAlert(statusEl, '');
-    }
 
     function setMode(mode) {
       const m = mode === 'signup' ? 'signup' : 'login';
@@ -326,58 +250,12 @@ if (widgetRoots.length || aboutPanel) {
       });
     }
 
-    function setChannel(channel) {
-      const ch = channel === 'phone' ? 'phone' : 'email';
-      // Top-layer <dialog.showModal()> blocks interactive Google reCAPTCHA challenges appended to <body>.
-      // Route modal Phone OTP cleanly to the inline About panel Phone Auth form so reCAPTCHA never hides behind the modal.
-      if (ch === 'phone' && prefix === 'modal' && authDialog?.open) {
-        authDialog.close();
-        window.selectSuiteTab?.('tab-about');
-        const aboutPhoneBtn = document.querySelector('#fb-auth-widget-about [data-fb-channel="phone"]');
-        aboutPhoneBtn?.click();
-        return;
-      }
-      if (emailForm) emailForm.hidden = ch !== 'email';
-      if (phoneWrap) phoneWrap.hidden = ch !== 'phone';
-      channelBtns.forEach((btn) => {
-        const active = btn.dataset.fbChannel === ch;
-        btn.classList.toggle('active', active);
-        btn.setAttribute('aria-pressed', String(active));
-      });
-      if (ch === 'phone') {
-        ensureRecaptcha().catch(() => {});
-        phoneInput?.focus();
-      } else {
-        abortWebOtp();
-        emailInput?.focus();
-      }
-    }
-
-    function startWebOtpListener() {
-      abortWebOtp();
-      if (!('OTPCredential' in window) || !navigator.credentials?.get) return;
-      otpAbortCtrl = new AbortController();
-      navigator.credentials.get({
-        otp: { transport: ['sms'] },
-        signal: otpAbortCtrl.signal,
-      }).then((cred) => {
-        if (cred?.code && otpInput) {
-          otpInput.value = String(cred.code).replace(/\D/g, '').slice(0, 6);
-          otpForm?.requestSubmit();
-        }
-      }).catch(() => {});
-    }
-
     function markInteractiveModalAuth() {
       if (prefix === 'modal') pendingModalClose = true;
     }
 
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => setMode(btn.dataset.fbMode));
-    });
-
-    channelBtns.forEach((btn) => {
-      btn.addEventListener('click', () => setChannel(btn.dataset.fbChannel));
     });
 
     pwToggleBtn?.addEventListener('click', () => {
@@ -482,82 +360,6 @@ if (widgetRoots.length || aboutPanel) {
       }
     });
 
-    phoneForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!auth) {
-        setAlert(statusEl, 'Firebase authentication is still connecting — wait 1 second and try again.', 'info');
-        return;
-      }
-      if (!recaptchaHost) return;
-      const rawPhone = (phoneInput?.value || '').trim();
-      const normalized = rawPhone.replace(/[\s()-]/g, '');
-      if (!/^\+\d{8,15}$/.test(normalized)) {
-        setAlert(statusEl, 'Enter phone number with country code (E.164 format), e.g. <code>+919876543210</code>.', 'error');
-        phoneInput?.focus();
-        return;
-      }
-
-      setAlert(statusEl, 'Verifying reCAPTCHA and requesting 6-digit SMS OTP from Firebase...', 'info');
-      if (sendOtpBtn) sendOtpBtn.disabled = true;
-      try {
-        const appVerifier = await ensureRecaptcha();
-        confirmationResult = await signInWithPhoneNumber(auth, normalized, appVerifier);
-        window.confirmationResult = confirmationResult;
-        if (phoneForm) phoneForm.hidden = true;
-        if (otpForm) otpForm.hidden = false;
-        setAlert(
-          statusEl,
-          `6-digit SMS code requested for <strong>${esc(normalized)}</strong>. If SMS does not arrive within 60s, check <em>SMS region policy</em> (allow +91) &amp; Spark 10/day quota, or add a test number in Firebase Console.`,
-          'success',
-        );
-        otpInput?.focus();
-        startWebOtpListener();
-      } catch (err) {
-        clearRecaptcha();
-        const rawCode = err?.code ? ` <small>(<code>${esc(err.code)}</code>)</small>` : '';
-        setAlert(statusEl, `${formatFirebaseErr(err)}${rawCode}`, 'error');
-      } finally {
-        if (sendOtpBtn) sendOtpBtn.disabled = false;
-      }
-    });
-
-    otpInput?.addEventListener('input', () => {
-      otpInput.value = otpInput.value.replace(/\D/g, '').slice(0, 6);
-    });
-
-    otpForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!confirmationResult) {
-        setAlert(statusEl, 'Verification session expired. Request a new SMS code.', 'error');
-        resetPhoneFlow();
-        return;
-      }
-      const code = (otpInput?.value || '').trim().replace(/\D/g, '');
-      if (code.length < 6) {
-        setAlert(statusEl, 'Enter the 6-digit code sent via SMS.', 'error');
-        otpInput?.focus();
-        return;
-      }
-      abortWebOtp();
-      setAlert(statusEl, 'Verifying SMS OTP code...', 'info');
-      markInteractiveModalAuth();
-      try {
-        const cred = await confirmationResult.confirm(code);
-        await syncUserProfileDoc(cred.user, roleSelect?.value);
-        resetPhoneFlow({ clearAlert: true });
-        clearRecaptcha();
-      } catch (err) {
-        pendingModalClose = false;
-        setAlert(statusEl, formatFirebaseErr(err), 'error');
-      }
-    });
-
-    changePhoneBtn?.addEventListener('click', () => {
-      resetPhoneFlow({ clearAlert: true });
-      clearRecaptcha();
-      phoneInput?.focus();
-    });
-
     saveProfileBtn?.addEventListener('click', async () => {
       if (!db || !currentUser) return;
       const chosenRole = (roleSelect?.value || 'Civil Engineer').slice(0, 60);
@@ -585,8 +387,6 @@ if (widgetRoots.length || aboutPanel) {
       pendingModalClose = false;
       try {
         await signOut(auth);
-        resetPhoneFlow({ clearAlert: true });
-        clearRecaptcha();
         setAlert(statusEl, 'Signed out cleanly.', 'info');
       } catch (err) {
         setAlert(statusEl, formatFirebaseErr(err), 'error');
@@ -615,7 +415,6 @@ if (widgetRoots.length || aboutPanel) {
     };
 
     setMode('login');
-    setChannel('email');
     widgets.set(prefix, controller);
   }
 

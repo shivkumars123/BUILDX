@@ -1769,14 +1769,6 @@
     font-size: 0.92rem;
   }
 
-  .otp-code-input {
-    font-family: var(--font-mono);
-    font-size: 1.2rem;
-    letter-spacing: 0.35em;
-    text-align: center;
-    min-block-size: 48px;
-  }
-
   .visually-hidden:where(:not(:focus-within, :active)) {
     position: absolute !important;
     clip-path: inset(50%) !important;
