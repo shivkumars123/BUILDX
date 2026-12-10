@@ -265,11 +265,32 @@ if (widgetRoots.length || aboutPanel) {
     let otpAbortCtrl = null;
 
     function clearRecaptcha() {
+      const prev = recaptchaVerifier;
       if (recaptchaVerifier) {
         try { recaptchaVerifier.clear(); } catch (_) {}
         recaptchaVerifier = null;
       }
+      if (window.recaptchaVerifier && window.recaptchaVerifier === prev) {
+        window.recaptchaVerifier = null;
+      }
       if (recaptchaHost) recaptchaHost.innerHTML = '';
+    }
+
+    async function ensureRecaptcha() {
+      if (!auth || !recaptchaHost) return null;
+      if (recaptchaVerifier) return recaptchaVerifier;
+      recaptchaHost.innerHTML = '';
+      recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaHost, {
+        size: 'invisible',
+        callback: () => {},
+        'expired-callback': () => {
+          clearRecaptcha();
+          setAlert(statusEl, 'reCAPTCHA session expired. Click Send 6-Digit SMS Code again.', 'info');
+        },
+      });
+      window.recaptchaVerifier = recaptchaVerifier;
+      await recaptchaVerifier.render();
+      return recaptchaVerifier;
     }
 
     function abortWebOtp() {
@@ -307,6 +328,15 @@ if (widgetRoots.length || aboutPanel) {
 
     function setChannel(channel) {
       const ch = channel === 'phone' ? 'phone' : 'email';
+      // Top-layer <dialog.showModal()> blocks interactive Google reCAPTCHA challenges appended to <body>.
+      // Route modal Phone OTP cleanly to the inline About panel Phone Auth form so reCAPTCHA never hides behind the modal.
+      if (ch === 'phone' && prefix === 'modal' && authDialog?.open) {
+        authDialog.close();
+        window.selectSuiteTab?.('tab-about');
+        const aboutPhoneBtn = document.querySelector('#fb-auth-widget-about [data-fb-channel="phone"]');
+        aboutPhoneBtn?.click();
+        return;
+      }
       if (emailForm) emailForm.hidden = ch !== 'email';
       if (phoneWrap) phoneWrap.hidden = ch !== 'phone';
       channelBtns.forEach((btn) => {
@@ -315,6 +345,7 @@ if (widgetRoots.length || aboutPanel) {
         btn.setAttribute('aria-pressed', String(active));
       });
       if (ch === 'phone') {
+        ensureRecaptcha().catch(() => {});
         phoneInput?.focus();
       } else {
         abortWebOtp();
@@ -453,7 +484,11 @@ if (widgetRoots.length || aboutPanel) {
 
     phoneForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!auth || !recaptchaHost) return;
+      if (!auth) {
+        setAlert(statusEl, 'Firebase authentication is still connecting — wait 1 second and try again.', 'info');
+        return;
+      }
+      if (!recaptchaHost) return;
       const rawPhone = (phoneInput?.value || '').trim();
       const normalized = rawPhone.replace(/[\s()-]/g, '');
       if (!/^\+\d{8,15}$/.test(normalized)) {
@@ -462,26 +497,25 @@ if (widgetRoots.length || aboutPanel) {
         return;
       }
 
-      setAlert(statusEl, 'Complete verification below to receive your 6-digit SMS code...', 'info');
+      setAlert(statusEl, 'Verifying reCAPTCHA and requesting 6-digit SMS OTP from Firebase...', 'info');
       if (sendOtpBtn) sendOtpBtn.disabled = true;
       try {
-        if (!recaptchaVerifier) {
-          recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaHost, {
-            size: 'normal',
-            'expired-callback': () => {
-              setAlert(statusEl, 'reCAPTCHA expired. Please submit again to resend OTP.', 'info');
-            },
-          });
-        }
-        confirmationResult = await signInWithPhoneNumber(auth, normalized, recaptchaVerifier);
+        const appVerifier = await ensureRecaptcha();
+        confirmationResult = await signInWithPhoneNumber(auth, normalized, appVerifier);
+        window.confirmationResult = confirmationResult;
         if (phoneForm) phoneForm.hidden = true;
         if (otpForm) otpForm.hidden = false;
-        setAlert(statusEl, `6-digit SMS verification code sent to <strong>${esc(normalized)}</strong>.`, 'success');
+        setAlert(
+          statusEl,
+          `6-digit SMS code requested for <strong>${esc(normalized)}</strong>. If SMS does not arrive within 60s, check <em>SMS region policy</em> (allow +91) &amp; Spark 10/day quota, or add a test number in Firebase Console.`,
+          'success',
+        );
         otpInput?.focus();
         startWebOtpListener();
       } catch (err) {
         clearRecaptcha();
-        setAlert(statusEl, formatFirebaseErr(err), 'error');
+        const rawCode = err?.code ? ` <small>(<code>${esc(err.code)}</code>)</small>` : '';
+        setAlert(statusEl, `${formatFirebaseErr(err)}${rawCode}`, 'error');
       } finally {
         if (sendOtpBtn) sendOtpBtn.disabled = false;
       }
@@ -785,6 +819,7 @@ if (widgetRoots.length || aboutPanel) {
     try {
       app = initializeApp(cfg);
       auth = getAuth(app);
+      try { auth.useDeviceLanguage?.(); } catch (_) {}
       db = getFirestore(app);
       const pill = document.getElementById('fb-conn-pill');
       if (pill) pill.textContent = cfg.projectId;
