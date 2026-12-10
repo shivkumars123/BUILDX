@@ -390,3 +390,24 @@ def test_buildx_about_feedback_and_firebase_config():
     assert cfg['authDomain'] == 'buildx-32ba8.firebaseapp.com'
     assert cfg['apiKey']
     assert cfg['appId']
+
+
+def test_jellykit_shell_directory_and_cmd_palette():
+    client = app.test_client()
+    resp = client.get('/')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    for token in (
+        'id="jk-sidebar"',
+        'id="jk-home-hub"',
+        'id="jk-universal-drop"',
+        'id="jk-catalog-grid"',
+        'id="cmd-palette-dialog"',
+        'id="open-cmd-palette-btn"',
+        'jellykit-shell.js'
+    ):
+        assert token in html
+
+    js_resp = client.get('/static/js/jellykit-shell.js')
+    assert js_resp.status_code == 200
+    assert 'BUILDX_CATALOG' in js_resp.get_data(as_text=True)
