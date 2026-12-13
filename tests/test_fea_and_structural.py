@@ -274,3 +274,110 @@ def test_2d_to_3d_faithful_wall_cutouts_angled_walls_and_columns():
     assert len(slabs) == 2
     stairs = [e for e in els if e['ifc_type'] == 'IfcStair']
     assert len(stairs) == 1 and stairs[0]['grid_ref'] == 'Staircase'
+
+
+def test_2d_to_3d_whole_sheet_plan_elevation_grid_and_builtup_separation():
+    from civil_suite.structural_engine import (
+        analyze_building_structure,
+        generate_bim_elements,
+        infer_bim_params_from_cad,
+        reconcile_analysis_with_bim,
+    )
+
+    entities = [
+        # --- VIEW 1: Ground Floor Plan (L-shaped 64 m² built-up inside 10×8m + grid + plot boundary) ---
+        {'type': 'text', 'x': 3.0, 'y': 9.2, 'text': 'GROUND FLOOR PLAN'},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 0.0, 'y1': 0.0, 'x2': 10.0, 'y2': 0.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 10.0, 'y1': 0.0, 'x2': 10.0, 'y2': 4.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 10.0, 'y1': 4.0, 'x2': 6.0, 'y2': 4.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 6.0, 'y1': 4.0, 'x2': 6.0, 'y2': 8.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 6.0, 'y1': 8.0, 'x2': 0.0, 'y2': 8.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 0.0, 'y1': 8.0, 'x2': 0.0, 'y2': 0.0},
+        # Grid lines extending beyond walls + circular bubbles on layer '0' (must NOT become walls or columns!)
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 0.0, 'y1': -1.0, 'x2': 0.0, 'y2': 9.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 6.0, 'y1': -1.0, 'x2': 6.0, 'y2': 9.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 10.0, 'y1': -1.0, 'x2': 10.0, 'y2': 9.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': -1.0, 'y1': 0.0, 'x2': 11.0, 'y2': 0.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': -1.0, 'y1': 4.0, 'x2': 11.0, 'y2': 4.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': -1.0, 'y1': 8.0, 'x2': 11.0, 'y2': 8.0},
+        {'type': 'circle', 'layer': '0', 'x': 0.0, 'y': -1.0, 'r': 0.25},
+        {'type': 'circle', 'layer': '0', 'x': 10.0, 'y': -1.0, 'r': 0.25},
+        {'type': 'text', 'layer': 'A-TEXT', 'x': 0.0, 'y': -1.0, 'text': 'A'},
+        # Plot boundary (must NOT extrude into 3m masonry walls!)
+        {'type': 'line', 'layer': 'PLOT-BOUND', 'x1': -1.8, 'y1': -1.8, 'x2': 11.8, 'y2': -1.8},
+        {'type': 'line', 'layer': 'PLOT-BOUND', 'x1': 11.8, 'y1': -1.8, 'x2': 11.8, 'y2': 9.8},
+
+        # --- VIEW 2: First Floor Setback Plan (48 m², placed 14m to the right on sheet) ---
+        {'type': 'text', 'x': 27.0, 'y': 9.2, 'text': 'FIRST FLOOR PLAN'},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 25.0, 'y1': 0.0, 'x2': 31.0, 'y2': 0.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 31.0, 'y1': 0.0, 'x2': 31.0, 'y2': 8.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 31.0, 'y1': 8.0, 'x2': 25.0, 'y2': 8.0},
+        {'type': 'line', 'layer': 'A-WALL', 'x1': 25.0, 'y1': 8.0, 'x2': 25.0, 'y2': 0.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 25.0, 'y1': -1.0, 'x2': 25.0, 'y2': 9.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 31.0, 'y1': -1.0, 'x2': 31.0, 'y2': 9.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 24.0, 'y1': 0.0, 'x2': 32.0, 'y2': 0.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 24.0, 'y1': 4.0, 'x2': 32.0, 'y2': 4.0},
+        {'type': 'line', 'layer': 'S-GRID', 'x1': 24.0, 'y1': 8.0, 'x2': 32.0, 'y2': 8.0},
+
+        # --- VIEW 3: Front Elevation (placed below plan, must NOT be extruded as horizontal walls!) ---
+        {'type': 'text', 'x': 3.5, 'y': 26.5, 'text': 'FRONT ELEVATION'},
+        {'type': 'line', 'layer': 'A-ELEV', 'x1': 0.0, 'y1': 18.0, 'x2': 10.0, 'y2': 18.0},
+        {'type': 'line', 'layer': 'A-ELEV', 'x1': 0.0, 'y1': 24.0, 'x2': 10.0, 'y2': 24.0},
+        {'type': 'line', 'layer': 'A-ELEV', 'x1': 0.0, 'y1': 18.0, 'x2': 0.0, 'y2': 24.0},
+        {'type': 'line', 'layer': 'A-ELEV', 'x1': 10.0, 'y1': 18.0, 'x2': 10.0, 'y2': 24.0},
+        {'type': 'text', 'x': 10.3, 'y': 24.0, 'text': 'GL +0.00'},
+        {'type': 'text', 'x': 10.3, 'y': 23.4, 'text': 'PLINTH +0.60'},
+        {'type': 'text', 'x': 10.3, 'y': 20.2, 'text': 'GF +3.80'},
+        {'type': 'text', 'x': 10.3, 'y': 17.1, 'text': 'FF +6.90'},
+        {'type': 'text', 'x': 10.3, 'y': 16.1, 'text': 'PARAPET +7.90'},
+    ]
+
+    inf = infer_bim_params_from_cad(entities)
+    roles = {v['role'] for v in inf['detected_views']}
+    assert {'plan', 'elevation'}.issubset(roles)
+    # Envelope span must stay constrained to Ground Floor (10x8), NOT inflated to 32x26 sheet size!
+    assert abs(inf['cad_span_x'] - 10.0) < 0.05
+    assert abs(inf['cad_span_z'] - 8.0) < 0.05
+    # Ground Floor built-up = 64 m², First Floor built-up = 48 m²
+    assert abs(inf['builtup_area_m2'] - 64.0) < 0.2
+    assert len(inf['floor_plans']) == 2
+    assert abs(inf['floor_plans'][1]['builtup_area_m2'] - 48.0) < 0.2
+    # Grid lines & bubbles separated cleanly (not turned into walls or corner (10,8) column in cutout!)
+    assert inf['grid_lines_filtered_count'] >= 6
+    assert len(inf['cad_walls']) == 6
+    cad_ox, cad_oz = -inf['cad_span_x'] / 2.0, -inf['cad_span_z'] / 2.0
+    assert not any(abs(c['x'] - 10.0) < 0.2 and abs(c['z'] - 8.0) < 0.2 for c in inf['cad_columns'])
+
+    # Elevation heights parsed cleanly
+    elev = inf['elevation_specs']
+    assert elev['plinth_height_m'] == 0.60
+    assert elev['parapet_height_m'] == 1.0
+    assert elev['floor_heights_m'] == [3.2, 3.1]
+    assert inf['suggested_floors'] == 2
+
+    res = analyze_building_structure({
+        'length_m': inf['length_m'], 'width_m': inf['width_m'],
+        'floors': inf['suggested_floors'], 'floor_height_m': elev['floor_height_m'],
+    })
+    bim = generate_bim_elements(res, {
+        **inf,
+        'floors': 2,
+        'level_heights_m': elev['floor_heights_m'],
+        'plinth_height_m': elev['plinth_height_m'],
+        'parapet_height_m': elev['parapet_height_m'],
+    })
+    reconcile_analysis_with_bim(res, bim)
+
+    assert abs(bim['builtup_area_m2'] - 112.0) < 0.5
+    assert abs(res['grid']['builtup_area_m2'] - 112.0) < 0.5
+    assert bim['levels'][1]['rl_m'] == 3.2
+    assert bim['levels'][2]['rl_m'] == 6.3
+
+    # Verify zero Level-1 beams float inside the empty L-cutout zone (x > 6.5 and z > 4.5 in local => > 1.5, > 0.5 centered)
+    l1_beams = [e for e in bim['elements'] if e['ifc_type'] == 'IfcBeam' and e['level_idx'] == 1]
+    for bm in l1_beams:
+        cx_w = bm['x'] + bm['dx'] * 0.5
+        cz_w = bm['z'] + bm['dz'] * 0.5
+        assert not (cx_w > cad_ox + 6.4 and cz_w > cad_oz + 4.4), f'Floating cutout beam detected: {bm}'
+    # Setback open terrace parapet generated on lower roof where Ground Floor protrudes beyond First Floor
+    assert any('TERRACE-PAR' in e['mark'] for e in bim['elements'])

@@ -303,6 +303,43 @@ def test_ai_bim_spec_form_and_3d_build_routes(monkeypatch):
     assert any(el['mark'] == 'PORCH-1' for el in d2['bim']['elements'])
     assert any(el['mark'] == 'ROOF-PARAPET-N' for el in d2['bim']['elements'])
 
+    # Whole-sheet sync + AI spec with cad_summary (Elevation + Grid + Built-up separation)
+    r_sync = client.post('/api/modeling/sync-cad', json={
+        'entities': [
+            {'type': 'text', 'x': 2.0, 'y': 5.0, 'text': 'GROUND FLOOR PLAN'},
+            {'type': 'line', 'layer': 'A-WALL', 'x1': 0, 'y1': 0, 'x2': 8, 'y2': 0},
+            {'type': 'line', 'layer': 'A-WALL', 'x1': 8, 'y1': 0, 'x2': 8, 'y2': 4},
+            {'type': 'line', 'layer': 'A-WALL', 'x1': 8, 'y1': 4, 'x2': 0, 'y2': 4},
+            {'type': 'line', 'layer': 'A-WALL', 'x1': 0, 'y1': 4, 'x2': 0, 'y2': 0},
+            {'type': 'line', 'layer': 'S-GRID', 'x1': 0, 'y1': -1, 'x2': 0, 'y2': 5},
+            {'type': 'line', 'layer': 'S-GRID', 'x1': 8, 'y1': -1, 'x2': 8, 'y2': 5},
+            {'type': 'text', 'x': 2.0, 'y': 18.0, 'text': 'FRONT ELEVATION'},
+            {'type': 'line', 'layer': 'A-ELEV', 'x1': 0, 'y1': 14, 'x2': 8, 'y2': 14},
+            {'type': 'line', 'layer': 'A-ELEV', 'x1': 0, 'y1': 17, 'x2': 8, 'y2': 17},
+            {'type': 'text', 'x': 8.2, 'y': 17, 'text': 'PLINTH +0.60'},
+        ],
+    })
+    assert r_sync.status_code == 200
+    inferred = r_sync.get_json()['inferred']
+    assert abs(inferred['builtup_area_m2'] - 32.0) < 0.2
+    assert any(v['role'] == 'elevation' for v in inferred['detected_views'])
+
+    monkeypatch.setattr(ai_mod, '_call_gemini', lambda *a, **kw: {
+        'text': json.dumps({
+            'summary': 'Separated Ground Floor Plan & Front Elevation',
+            'params': {'floors': 1, 'floor_height_m': 3.3, 'level_heights_m': [3.3], 'use_2d_drawing': True},
+            'essential_notes': [{'field': 'Elevation', 'advice': 'Plinth 0.60m parsed'}],
+        }),
+        'model': 'gemini-2.5-flash', 'key_slot': 1, 'pool_size': 5,
+    })
+    r_spec = client.post('/api/ai/bim-spec-form', json={
+        'description': 'Understand full sheet and extrude',
+        'has_2d': True,
+        'cad_summary': inferred,
+    })
+    assert r_spec.status_code == 200
+    assert r_spec.get_json()['spec']['params']['level_heights_m'] == [3.3]
+
 
 def test_cad_drawing_pdf_export_route():
     client = app.test_client()

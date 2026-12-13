@@ -826,51 +826,87 @@ def generate_cad_plan_json(
     return res
 
 
-def suggest_bim_spec_form(description: str, has_2d: bool = False, current_params: dict = None) -> dict:
+def suggest_bim_spec_form(description: str, has_2d: bool = False, current_params: dict = None, cad_summary: dict = None) -> dict:
     """
-    Analyze a user's 2D-to-3D or 3D BIM modification prompt and pre-fill the Essential BIM
-    Specification Pop-up Form (floor height, exterior/interior wall width, slab, plinth, parapet, openings).
+    Analyze a user's 2D-to-3D prompt alongside full CAD sheet clusters (Floor Plans,
+    Elevations, Sections, Structural Grids, and per-floor built-up areas) to pre-fill
+    the Essential 3D BIM Specification Form with accurate level heights & wall widths.
     """
     cur = current_params or {}
+    cad_sum = cad_summary if isinstance(cad_summary, dict) else {}
+    elev = cad_sum.get('elevation_specs') if isinstance(cad_sum.get('elevation_specs'), dict) else {}
+    cad_floors_list = cad_sum.get('floor_plans') if isinstance(cad_sum.get('floor_plans'), list) else []
+
+    inferred_floors = max(
+        int(_f(cur.get('floors'), 0)),
+        int(_f(cad_sum.get('suggested_floors'), 0)),
+        len(cad_floors_list),
+        2 if ('villa' in description.lower() or 'g+1' in description.lower()) else 1,
+    )
+    inferred_floors = max(1, min(20, inferred_floors))
+    base_heights = elev.get('floor_heights_m') if isinstance(elev.get('floor_heights_m'), list) and elev.get('floor_heights_m') else None
+    default_fh = elev.get('floor_height_m') or cur.get('floor_height_m') or 3.1
+
     base = {
-        'floors': int(_f(cur.get('floors'), 2 if 'villa' in description.lower() or 'g+1' in description.lower() else cur.get('floors') or 1)),
-        'floor_height_m': round(max(2.6, min(6.0, _f(cur.get('floor_height_m'), 3.1))), 2),
+        'floors': inferred_floors,
+        'floor_height_m': round(max(2.6, min(6.0, _f(default_fh, 3.1))), 2),
+        'level_heights_m': [round(max(2.6, min(6.0, _f(h, default_fh))), 2) for h in base_heights[:inferred_floors]] if base_heights else [],
         'wall_thickness_m': round(max(0.08, min(0.60, _f(cur.get('wall_thickness_m'), 0.23))), 3),
         'int_wall_thickness_m': round(max(0.06, min(0.45, _f(cur.get('int_wall_thickness_m'), 0.115))), 3),
-        'slab_thickness_m': round(max(0.10, min(0.35, _f(cur.get('slab_thickness_m'), 0.15))), 3),
-        'plinth_height_m': round(max(0.0, min(1.8, _f(cur.get('plinth_height_m'), 0.45))), 2),
-        'parapet_height_m': round(max(0.0, min(1.8, _f(cur.get('parapet_height_m'), 0.90))), 2),
-        'door_height_m': round(max(1.8, min(3.0, _f(cur.get('door_height_m'), 2.10))), 2),
-        'window_sill_m': round(max(0.3, min(1.5, _f(cur.get('window_sill_m'), 0.90))), 2),
+        'slab_thickness_m': round(max(0.10, min(0.35, _f(elev.get('slab_thickness_m') or cur.get('slab_thickness_m'), 0.15))), 3),
+        'plinth_height_m': round(max(0.0, min(1.8, _f(elev.get('plinth_height_m') if elev.get('plinth_height_m') is not None else cur.get('plinth_height_m'), 0.45))), 2),
+        'parapet_height_m': round(max(0.0, min(1.8, _f(elev.get('parapet_height_m') if elev.get('parapet_height_m') is not None else cur.get('parapet_height_m'), 0.90))), 2),
+        'door_height_m': round(max(1.8, min(3.0, _f(elev.get('door_height_m') or cur.get('door_height_m'), 2.10))), 2),
+        'window_sill_m': round(max(0.2, min(1.5, _f(elev.get('window_sill_m') or cur.get('window_sill_m'), 0.90))), 2),
         'window_height_m': round(max(0.5, min(2.4, _f(cur.get('window_height_m'), 1.20))), 2),
-        'roof_type': str(cur.get('roof_type', 'flat')).lower() if str(cur.get('roof_type', '')).lower() in ('flat', 'pitched') else 'flat',
+        'roof_type': str(elev.get('roof_type') or cur.get('roof_type') or 'flat').lower() if str(elev.get('roof_type') or cur.get('roof_type') or 'flat').lower() in ('flat', 'pitched') else 'flat',
         'concrete_grade': str(cur.get('concrete_grade', 'M25')),
         'steel_grade': str(cur.get('steel_grade', 'Fe500D')),
         'sbc_kpa': round(max(60.0, min(600.0, _f(cur.get('sbc_kpa'), 180.0))), 0),
         'use_2d_drawing': bool(has_2d),
     }
 
+    sheet_ctx_str = json.dumps({
+        'detected_views': cad_sum.get('detected_views', [])[:8],
+        'floor_plans_summary': [
+            {
+                'level': fp.get('level_name'),
+                'builtup_area_m2': fp.get('builtup_area_m2'),
+                'walls': len(fp.get('cad_walls') or []),
+                'columns': len(fp.get('cad_columns') or []),
+            }
+            for fp in cad_floors_list[:6]
+        ],
+        'elevation_specs': elev,
+        'builtup_area_m2': cad_sum.get('builtup_area_m2'),
+        'grid_axes': cad_sum.get('cad_grid'),
+        'grid_lines_filtered': cad_sum.get('grid_lines_filtered_count', 0),
+    }) if cad_sum else '{}'
+
     prompt = (
-        "You are a BIM Architect & Structural Assistant preparing an Essential 3D Specification Form before building/editing a 3D BIM model.\n"
-        f"Active 2D Floor Plan Available: {has_2d}\n"
-        f"Current Defaults: {json.dumps(base)}\n"
-        "From the user's request, infer recommended architectural/structural dimensions (wall heights, wall widths, plinth, parapet, roof type, storeys, openings) "
-        "AND list 2-4 essential confirmation notes reminding the engineer what key specs they should verify in the popup form.\n"
+        "You are a Senior BIM Architect & Structural Engineer preparing an Essential 3D Specification Form before converting a 2D CAD sheet into 3D BIM.\n"
+        f"Active 2D Drawing Available: {has_2d}\n"
+        f"Whole-Sheet Analyzed Views, Elevation/Section Heights & Built-Up Zones: {sheet_ctx_str}\n"
+        f"Current Defaults (already seeded from parsed Elevation/Section + Plan views): {json.dumps(base)}\n"
+        "Carefully synthesize BOTH the parsed Floor Plan(s), Elevation/Section heights, Structural Grid, Built-up Footprint per level, and the User Prompt.\n"
+        "- Never treat Elevation/Section lines or Structural Grid axes as extruded room walls.\n"
+        "- Respect per-storey height variations if parsed from Elevation/Section or requested in the prompt via level_heights_m.\n"
+        "- Provide 2-4 concise essential_notes explaining the detected Plan/Elevation/Section views, built-up separation per floor, and heights/wall widths to confirm.\n"
         "Return ONLY ONE JSON object:\n"
         "{\n"
-        '  "summary": "short 1-line summary of the planned 3D conversion/edit",\n'
+        '  "summary": "short 1-line summary of the separated 2D-to-3D plan, elevation & built-up conversion",\n'
         '  "params": {\n'
-        '    "floors": 2, "floor_height_m": 3.2, "wall_thickness_m": 0.23, "int_wall_thickness_m": 0.115,\n'
+        '    "floors": 2, "floor_height_m": 3.2, "level_heights_m": [3.2, 3.0], "wall_thickness_m": 0.23, "int_wall_thickness_m": 0.115,\n'
         '    "slab_thickness_m": 0.15, "plinth_height_m": 0.45, "parapet_height_m": 0.9, "door_height_m": 2.1,\n'
         '    "window_sill_m": 0.9, "window_height_m": 1.2, "roof_type": "flat", "concrete_grade": "M25",\n'
         '    "steel_grade": "Fe500D", "sbc_kpa": 180, "use_2d_drawing": true\n'
         '  },\n'
         '  "essential_notes": [\n'
-        '    {"field": "Floor Height", "advice": "Confirm clear ceiling & slab-to-slab height (m)"},\n'
-        '    {"field": "Wall Width", "advice": "Confirm 230mm exterior wall & 115mm partition widths"}\n'
+        '    {"field": "Plan & Built-Up Separation", "advice": "Confirmed separated built-up plates per floor & grid beams"},\n'
+        '    {"field": "Elevation & Section Heights", "advice": "Confirm per-storey height (m), plinth & parapet"}\n'
         '  ]\n'
         "}\n\n"
-        f"User Prompt: {description or 'Convert active 2D drawing into a full parametric 3D BIM model'}"
+        f"User Prompt: {description or 'Mindfully separate Plan, Elevation, Section, Grid & Built-Up Area and convert into a 3D BIM model'}"
     )
 
     res = _call_gemini(
@@ -891,13 +927,17 @@ def suggest_bim_spec_form(description: str, has_2d: bool = False, current_params
     if rt not in ('flat', 'pitched'):
         rt = base['roof_type']
 
+    final_floors = max(1, min(20, int(_f(p_raw.get('floors'), base['floors']))))
     fh = round(max(2.6, min(6.0, _f(p_raw.get('floor_height_m'), base['floor_height_m']))), 2)
+    raw_lh = p_raw.get('level_heights_m') if isinstance(p_raw.get('level_heights_m'), list) and p_raw.get('level_heights_m') else base['level_heights_m']
+    level_heights = [round(max(2.4, min(6.5, _f(x, fh))), 2) for x in raw_lh[:final_floors]] if raw_lh else []
     wsill = round(max(0.2, min(1.5, _f(p_raw.get('window_sill_m'), base['window_sill_m']))), 2)
     spec = {
-        'summary': str(parsed.get('summary') or 'AI pre-filled 3D BIM specs from prompt')[:180],
+        'summary': str(parsed.get('summary') or 'AI pre-filled 3D BIM specs from whole-sheet plan & elevation')[:200],
         'params': {
-            'floors': max(1, min(20, int(_f(p_raw.get('floors'), base['floors'])))),
+            'floors': final_floors,
             'floor_height_m': fh,
+            'level_heights_m': level_heights,
             'wall_thickness_m': round(max(0.08, min(0.60, _f(p_raw.get('wall_thickness_m'), base['wall_thickness_m']))), 3),
             'int_wall_thickness_m': round(max(0.06, min(0.45, _f(p_raw.get('int_wall_thickness_m'), base['int_wall_thickness_m']))), 3),
             'slab_thickness_m': round(max(0.10, min(0.35, _f(p_raw.get('slab_thickness_m'), base['slab_thickness_m']))), 3),

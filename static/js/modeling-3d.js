@@ -26,6 +26,10 @@
     cadOpenings: null,
     cadColumns: null,
     cadRooms: null,
+    cadBuiltupZones: null,
+    cadFloorPlans: null,
+    cadGrid: null,
+    levelHeightsM: null,
     cadSpan: null,
     cadMeta: null,
     importedIfcBounds: null,
@@ -86,6 +90,10 @@
       cad_openings: Array.isArray(state.cadOpenings) && state.cadOpenings.length ? state.cadOpenings : undefined,
       cad_columns: Array.isArray(state.cadColumns) && state.cadColumns.length ? state.cadColumns : undefined,
       cad_rooms: Array.isArray(state.cadRooms) && state.cadRooms.length ? state.cadRooms : undefined,
+      builtup_zones: Array.isArray(state.cadBuiltupZones) && state.cadBuiltupZones.length ? state.cadBuiltupZones : undefined,
+      floor_plans: Array.isArray(state.cadFloorPlans) && state.cadFloorPlans.length ? state.cadFloorPlans : undefined,
+      cad_grid: state.cadGrid || undefined,
+      level_heights_m: Array.isArray(state.levelHeightsM) && state.levelHeightsM.length ? state.levelHeightsM : undefined,
       cad_span_x: state.cadSpan?.x || undefined,
       cad_span_z: state.cadSpan?.z || undefined,
       ...state.archSpecs,
@@ -916,16 +924,36 @@
     setVal('mod-width', inf.width_m);
     setVal('mod-bayx', inf.bay_x_m);
     setVal('mod-bayy', inf.bay_y_m);
+    if (inf.suggested_floors > 1) setVal('mod-floors', inf.suggested_floors);
+    const elev = inf.elevation_specs || {};
+    if (elev.floor_height_m) setVal('mod-height', elev.floor_height_m);
+    if (elev.plinth_height_m !== undefined) state.archSpecs.plinth_height_m = elev.plinth_height_m;
+    if (elev.parapet_height_m !== undefined) state.archSpecs.parapet_height_m = elev.parapet_height_m;
+    if (elev.slab_thickness_m) state.archSpecs.slab_thickness_m = elev.slab_thickness_m;
+    if (elev.door_height_m) state.archSpecs.door_height_m = elev.door_height_m;
+    if (elev.window_sill_m) state.archSpecs.window_sill_m = elev.window_sill_m;
+    if (elev.roof_type) state.archSpecs.roof_type = elev.roof_type;
+
     state.cadWalls = inf.cad_walls || null;
     state.cadOpenings = inf.cad_openings || null;
     state.cadColumns = inf.cad_columns || null;
     state.cadRooms = inf.cad_rooms || null;
+    state.cadBuiltupZones = inf.builtup_zones || null;
+    state.cadFloorPlans = inf.floor_plans || null;
+    state.cadGrid = inf.cad_grid || null;
+    state.levelHeightsM = Array.isArray(elev.floor_heights_m) && elev.floor_heights_m.length ? elev.floor_heights_m : null;
     state.cadSpan = inf.cad_span_x ? { x: inf.cad_span_x, z: inf.cad_span_z } : null;
     state.cadMeta = inf;
     const stEl = document.getElementById('bim-cad-sync-status');
     const clrBtn = document.getElementById('bim-clear-cad');
     if (stEl && stEl.firstElementChild) {
-      stEl.firstElementChild.textContent = `${label}: ${inf.cad_walls.length} walls, ${(inf.cad_openings || []).length} openings (${inf.length_m}×${inf.width_m}m)`;
+      const views = inf.detected_views || [];
+      const nElev = views.filter((v) => v.role === 'elevation').length;
+      const nSec = views.filter((v) => v.role === 'section').length;
+      const nPlan = inf.floor_plans?.length || 1;
+      const gridNote = inf.grid_lines_filtered_count ? ` · ${inf.grid_lines_filtered_count} grid lines separated` : '';
+      const areaTxt = inf.builtup_area_m2 ? ` · Built-up ${inf.builtup_area_m2} m²` : '';
+      stEl.firstElementChild.textContent = `${label}: ${nPlan} plan(s), ${nElev} elev, ${nSec} sec${areaTxt}${gridNote}`;
     }
     if (clrBtn) clrBtn.hidden = false;
     return inf;
@@ -943,7 +971,7 @@
 
     let spec = {
       summary: has2d
-        ? 'Confirm essential architectural dimensions before converting your 2D drawing into 3D BIM.'
+        ? 'Separated CAD Plans, Elevations, Sections & Structural Grid. Confirm built-up heights before building 3D.'
         : 'Confirm essential 3D parameters to generate or modify your building model.',
       params: { ...cur, ...state.archSpecs, use_2d_drawing: Boolean(has2d) },
       essential_notes: [
@@ -952,21 +980,42 @@
       ],
     };
 
+    const cadSummary = state.cadMeta ? {
+      detected_views: state.cadMeta.detected_views || [],
+      floor_plans: (state.cadMeta.floor_plans || []).map((fp) => ({
+        level_idx: fp.level_idx,
+        level_name: fp.level_name,
+        builtup_area_m2: fp.builtup_area_m2,
+        cad_walls: (fp.cad_walls || []).slice(0, 12),
+        cad_columns: (fp.cad_columns || []).slice(0, 12),
+      })),
+      elevation_specs: state.cadMeta.elevation_specs || {},
+      builtup_area_m2: state.cadMeta.builtup_area_m2,
+      cad_grid: state.cadMeta.cad_grid || {},
+      suggested_floors: state.cadMeta.suggested_floors,
+      grid_lines_filtered_count: state.cadMeta.grid_lines_filtered_count || 0,
+    } : undefined;
+
     try {
       const res = await fetch('/api/ai/bim-spec-form', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: promptText || '', has_2d: Boolean(has2d), current_params: cur }),
+        body: JSON.stringify({
+          description: promptText || '',
+          has_2d: Boolean(has2d),
+          current_params: cur,
+          cad_summary: cadSummary,
+        }),
       });
       const data = await res.json();
       if (res.ok && data.status === 'success' && data.spec) {
         spec = data.spec;
-        if (statusEl) statusEl.textContent = `✅ Form pre-filled via Gemini (Key ${data.key_slot}/${data.pool_size})`;
+        if (statusEl) statusEl.textContent = `✅ Whole-sheet form pre-filled via Gemini (Key ${data.key_slot}/${data.pool_size})`;
       } else if (statusEl) {
-        statusEl.textContent = 'Form ready with engineering defaults.';
+        statusEl.textContent = 'Form ready with sheet-detected engineering defaults.';
       }
     } catch (_) {
-      if (statusEl) statusEl.textContent = 'Form ready with engineering defaults.';
+      if (statusEl) statusEl.textContent = 'Form ready with sheet-detected engineering defaults.';
     }
 
     const p = spec.params || {};
@@ -974,6 +1023,8 @@
     setV('spec-prompt', promptText || '');
     setV('spec-floors', p.floors ?? cur.floors);
     setV('spec-floor-height', p.floor_height_m ?? cur.floor_height_m);
+    const heightsArr = (Array.isArray(p.level_heights_m) && p.level_heights_m.length) ? p.level_heights_m : (state.levelHeightsM || []);
+    setV('spec-floor-heights', heightsArr.length ? heightsArr.join(', ') : '');
     setV('spec-wall-thk', p.wall_thickness_m ?? state.archSpecs.wall_thickness_m);
     setV('spec-int-wall-thk', p.int_wall_thickness_m ?? state.archSpecs.int_wall_thickness_m);
     setV('spec-slab-thk', p.slab_thickness_m ?? state.archSpecs.slab_thickness_m);
@@ -987,9 +1038,17 @@
     const use2dChk = document.getElementById('spec-use-2d');
     if (use2dChk) use2dChk.checked = Boolean(p.use_2d_drawing ?? has2d);
 
-    const detectedMeta = state.cadMeta
-      ? `<br/><strong>Detected 2D Drawing:</strong> ${state.cadWalls?.length || 0} walls, ${state.cadOpenings?.length || 0} doors/windows (${state.cadMeta.length_m}m × ${state.cadMeta.width_m}m)`
-      : '';
+    let detectedMeta = '';
+    if (state.cadMeta) {
+      const views = state.cadMeta.detected_views || [];
+      const viewBadges = views.map((v) => `${esc(v.label)} (${esc(v.role)})`).join(' · ');
+      const fpSummary = (state.cadMeta.floor_plans || []).map((fp) => `${esc(fp.level_name)}: ${fp.builtup_area_m2} m²`).join(' | ');
+      const gridStr = (state.cadMeta.cad_grid?.x?.length || state.cadMeta.cad_grid?.z?.length)
+        ? ` | Grid ${state.cadMeta.cad_grid.x.length}×${state.cadMeta.cad_grid.z.length}`
+        : '';
+      detectedMeta = `<br/><strong>Detected Sheet Views:</strong> ${viewBadges || 'Floor Plan'}`
+        + `<br/><strong>Separated Built-Up Zones:</strong> ${fpSummary || `${state.cadMeta.builtup_area_m2 || 0} m²`}${gridStr}`;
+    }
     if (bannerEl) bannerEl.innerHTML = `<strong>🤖 AI Specification Check:</strong> ${esc(spec.summary)}${detectedMeta}`;
     if (notesEl) {
       const items = (spec.essential_notes || []).map((n) => `<li><strong>${esc(n.field)}:</strong> ${esc(n.advice)}</li>`).join('');
@@ -1055,7 +1114,7 @@
   document.getElementById('bim-ai-open-btn')?.addEventListener('click', async () => {
     const promptTxt = (document.getElementById('bim-ai-prompt')?.value || '').trim();
     const cadCtx = window.getCADContext ? window.getCADContext(5000) : null;
-    if (!state.cadWalls && cadCtx?.entities?.length && /2d|cad|plan|extrude|convert|dxf/i.test(promptTxt)) {
+    if (!state.cadWalls && cadCtx?.entities?.length) {
       try { await ingest2DEntitiesIntoBIM(cadCtx.entities, '2D CAD'); } catch (_) {}
     }
     const has2d = Boolean(state.cadWalls?.length || cadCtx?.entities?.length);
@@ -1081,8 +1140,17 @@
       state.cadOpenings = null;
       state.cadColumns = null;
       state.cadRooms = null;
+      state.cadBuiltupZones = null;
+      state.cadFloorPlans = null;
+      state.cadGrid = null;
       state.cadSpan = null;
     }
+
+    const rawHeightsStr = str('spec-floor-heights', '').trim();
+    const parsedHeights = rawHeightsStr
+      ? rawHeightsStr.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n >= 2.4 && n <= 6.5)
+      : [];
+    state.levelHeightsM = parsedHeights.length ? parsedHeights : null;
 
     const setSide = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setSide('mod-floors', num('spec-floors', 2));
@@ -1143,6 +1211,10 @@
     state.cadOpenings = null;
     state.cadColumns = null;
     state.cadRooms = null;
+    state.cadBuiltupZones = null;
+    state.cadFloorPlans = null;
+    state.cadGrid = null;
+    state.levelHeightsM = null;
     state.cadSpan = null;
     state.cadMeta = null;
     const stEl = document.getElementById('bim-cad-sync-status');

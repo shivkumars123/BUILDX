@@ -2561,6 +2561,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
         <div class="form-grid form-grid-compact">
           <div class="form-group"><label for="spec-floors">Storeys (G+N)</label><input type="number" id="spec-floors" min="1" max="20" value="2" required/></div>
           <div class="form-group"><label for="spec-floor-height">Floor Height (m)</label><input type="number" id="spec-floor-height" min="2.6" max="6.0" step="0.1" value="3.1" required/></div>
+          <div class="form-group"><label for="spec-floor-heights">Per-Floor Heights (m)</label><input type="text" id="spec-floor-heights" placeholder="e.g. 3.2, 3.0"/></div>
           <div class="form-group"><label for="spec-wall-thk">Outer Wall Width (m)</label><input type="number" id="spec-wall-thk" min="0.08" max="0.60" step="0.005" value="0.23" required/></div>
           <div class="form-group"><label for="spec-int-wall-thk">Inner Wall Width (m)</label><input type="number" id="spec-int-wall-thk" min="0.06" max="0.45" step="0.005" value="0.115" required/></div>
           <div class="form-group"><label for="spec-slab-thk">Slab Thickness (m)</label><input type="number" id="spec-slab-thk" min="0.10" max="0.35" step="0.01" value="0.15" required/></div>
@@ -2688,7 +2689,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 <script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210j"></script>
 <script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210n"></script>
 <script src="{{ url_for('static', filename='js/drawing-cad.js') }}?v=20261210e"></script>
-<script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210k"></script>
+<script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210n"></script>
 <script src="{{ url_for('static', filename='js/planning-cpm.js') }}?v=20261209m"></script>
 <script src="{{ url_for('static', filename='js/structural-fea.js') }}?v=20261210d"></script>
 <script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210f"></script>

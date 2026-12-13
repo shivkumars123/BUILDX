@@ -78,10 +78,12 @@ def api_modeling_analyze():
             compute_bar_bending_schedule,
             detect_bim_clashes,
             generate_bim_elements,
+            reconcile_analysis_with_bim,
         )
         result = analyze_building_structure(data)
         bbs = compute_bar_bending_schedule(result)
         bim = generate_bim_elements(result, data)
+        reconcile_analysis_with_bim(result, bim)
         clashes = detect_bim_clashes(bim, result)
         return jsonify({
             'status': 'success',

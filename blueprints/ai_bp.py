@@ -119,9 +119,10 @@ def api_ai_bim_spec_form():
     description = str(data.get('description', '')).strip()
     has_2d = bool(data.get('has_2d', False))
     current_params = data.get('current_params') or {}
+    cad_summary = data.get('cad_summary') if isinstance(data.get('cad_summary'), dict) else None
     try:
         from civil_suite.ai_engine import suggest_bim_spec_form
-        result = suggest_bim_spec_form(description, has_2d=has_2d, current_params=current_params)
+        result = suggest_bim_spec_form(description, has_2d=has_2d, current_params=current_params, cad_summary=cad_summary)
         return jsonify({'status': 'success', **result})
     except Exception as e:
         logger.error("AI BIM spec form error: %s", e)
@@ -140,12 +141,14 @@ def api_ai_bim_build():
             compute_bar_bending_schedule,
             detect_bim_clashes,
             generate_bim_elements,
+            reconcile_analysis_with_bim,
         )
         from civil_suite.ai_engine import apply_bim_prompt_edits
 
         analysis = analyze_building_structure(data)
         bbs = compute_bar_bending_schedule(analysis)
         bim = generate_bim_elements(analysis, data)
+        reconcile_analysis_with_bim(analysis, bim)
         ai_meta = {}
         if prompt_text:
             ai_edit = apply_bim_prompt_edits(prompt_text, bim['elements'], analysis['inputs'])
