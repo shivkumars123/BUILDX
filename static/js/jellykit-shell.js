@@ -4,7 +4,6 @@
 
   const FAVORITES_KEY = 'buildx_favorites_v1';
   const RECENT_KEY = 'buildx_recent_v1';
-  const HUB_COLLAPSED_KEY = 'buildx_hub_collapsed_v1';
   const SIDEBAR_COLLAPSED_KEY = 'buildx_sidebar_collapsed_v1';
 
   const CATEGORY_META = {
@@ -28,20 +27,20 @@
    */
   const BUILDX_CATALOG = [
     // Estimation & BOQ
-    { id: 'est-dxf', num: '01', cat: 'estimation', icon: '📊', title: 'DXF Auto-Takeoff & BOQ', desc: 'Parse AutoCAD DXF plans into ML + IS-456 quantities, rates & Excel/PDF BOQ.', tabId: 'tab-estimation', subSelector: '[data-est-sub="dxf"]', keywords: 'dxf boq quantity takeoff estimate excel pdf ml' },
-    { id: 'est-quick', num: '02', cat: 'estimation', icon: '⚡', title: 'Quick Cost Estimator', desc: 'Instant plinth-area building cost & material breakup without uploading a DXF.', tabId: 'tab-estimation', subSelector: '[data-est-sub="quick"]', keywords: 'quick cost estimate plinth area cement steel bricks' },
-    { id: 'est-carbon', num: '03', cat: 'estimation', icon: '🌱', title: 'Embodied Carbon (ICE v3.0)', desc: 'Calculate tCO2e emissions across cement, reinforcement, brickwork & finishes.', tabId: 'tab-estimation', subSelector: '[data-est-sub="carbon"]', keywords: 'carbon footprint co2 ice sustainable value engineering' },
-    { id: 'est-ve', num: '04', cat: 'estimation', icon: '💡', title: 'Value Engineering Advisor', desc: 'Compare alternative mixes, fly-ash blends & structural optimizations for savings.', tabId: 'tab-estimation', subSelector: '[data-est-sub="carbon"]', keywords: 'value engineering cost saving alternatives' },
-    { id: 'est-budget', num: '05', cat: 'estimation', icon: '💰', title: 'Budget & AI Optimiser', desc: 'Track target budget variance and generate AI-driven cost optimization plans.', tabId: 'tab-estimation', subSelector: '[data-est-sub="budget"]', keywords: 'budget variance cost control ai optimiser' },
-    { id: 'est-house-calc', num: '06', cat: 'estimation', icon: '🏠', title: 'Interactive House Cost Calc', desc: 'Room-by-room residential construction cost breakdown by quality finish.', tabId: 'tab-estimation', subSelector: '[data-est-sub="budget"]', keywords: 'house cost calculator residential finishing' },
+    { id: 'est-dxf', num: '01', cat: 'estimation', icon: '📊', title: 'DXF Auto-Takeoff & BOQ', desc: 'Extract quantities from DXF plans and export a priced bill of quantities.', tabId: 'tab-estimation', subSelector: '[data-est-sub="dxf"]', keywords: 'dxf boq quantity takeoff estimate excel pdf ml' },
+    { id: 'est-quick', num: '02', cat: 'estimation', icon: '⚡', title: 'Quick Cost Estimator', desc: 'Estimate construction costs and materials from the floor area.', tabId: 'tab-estimation', subSelector: '[data-est-sub="quick"]', keywords: 'quick cost estimate plinth area cement steel bricks' },
+    { id: 'est-carbon', num: '03', cat: 'estimation', icon: '🌱', title: 'Embodied Carbon', desc: 'Calculate carbon emissions from concrete, steel, brickwork and finishes.', tabId: 'tab-estimation', subSelector: '[data-est-sub="carbon"]', keywords: 'carbon footprint co2 ice sustainable value engineering' },
+    { id: 'est-ve', num: '04', cat: 'estimation', icon: '💡', title: 'Value Engineering Advisor', desc: 'Compare material options and their estimated savings.', tabId: 'tab-estimation', subSelector: '[data-est-sub="carbon"]', keywords: 'value engineering cost saving alternatives' },
+    { id: 'est-budget', num: '05', cat: 'estimation', icon: '💰', title: 'Budget Optimiser', desc: 'Check a project estimate against its target budget.', tabId: 'tab-estimation', subSelector: '[data-est-sub="budget"]', keywords: 'budget variance cost control ai optimiser' },
+    { id: 'est-house-calc', num: '06', cat: 'estimation', icon: '🏠', title: 'House Cost Calculator', desc: 'Room-by-room residential construction cost breakdown by quality finish.', tabId: 'tab-estimation', subSelector: '[data-est-sub="budget"]', keywords: 'house cost calculator residential finishing' },
     { id: 'est-rates', num: '07', cat: 'estimation', icon: '🛠️', title: 'Rate Manager & Benchmarks', desc: 'Edit live cement/steel/labour rates, view ML accuracy & CPWD benchmarks API.', tabId: 'tab-estimation', subSelector: '[data-est-sub="tools"]', keywords: 'market rates price list ml accuracy benchmarks api' },
     { id: 'est-erp', num: '08', cat: 'estimation', icon: '🔗', title: 'ERP / BIM Integrations', desc: 'REST hooks & UltraTech, Revit/BIM360, MS Project XML and ICE Carbon APIs.', tabId: 'tab-estimation', subSelector: '[data-est-sub="integrations"]', keywords: 'integrations revit rest api ultratech ms project' },
 
     // 2D CAD Drafting
     { id: 'cad-draft', num: '09', cat: 'drawing', icon: '📐', title: '2D Parametric CAD Canvas', desc: 'AutoCAD-style walls, polylines, columns, doors, OSNAP (F3) & Ortho (F8).', tabId: 'tab-drawing', focusSelector: '#cad-cmd-input', keywords: '2d cad draw wall pline rec column door osnap ortho' },
     { id: 'cad-ai', num: '10', cat: 'drawing', icon: '✨', title: 'AI Text-to-CAD & Plan Edit', desc: 'Generate or modify 2D floor plans using natural language prompts.', tabId: 'tab-drawing', focusSelector: '#cad-ai-prompt', keywords: 'ai text to cad generate floor plan edit prompt 2bhk 3bhk' },
-    { id: 'cad-dxf-in', num: '11', cat: 'drawing', icon: '📂', title: 'Smart .DXF Importer', desc: 'Import external DXF drawings with $INSUNITS detection and text scaling.', tabId: 'tab-drawing', focusSelector: '#cad-import-dxf', keywords: 'import dxf units scale autocad drawing' },
-    { id: 'cad-plot-pdf', num: '12', cat: 'drawing', icon: '🖨️', title: 'CAD Titleblock .PDF & Print', desc: 'Plot scaled architectural drawings to A4/A3/A1 PDF, .DXF, .SVG or .PNG.', tabId: 'tab-drawing', focusSelector: '#cad-export-pdf', keywords: 'export pdf print plot svg png dxf titleblock' },
+    { id: 'cad-dxf-in', num: '11', cat: 'drawing', icon: '📂', title: 'DXF importer', desc: 'Import external DXF drawings with $INSUNITS detection and text scaling.', tabId: 'tab-drawing', focusSelector: '#cad-import-dxf', keywords: 'import dxf units scale autocad drawing' },
+    { id: 'cad-plot-pdf', num: '12', cat: 'drawing', icon: '🖨️', title: 'Drawing sheets & PDF export', desc: 'Plot scaled architectural drawings to A4/A3/A1 PDF, .DXF, .SVG or .PNG.', tabId: 'tab-drawing', focusSelector: '#cad-export-pdf', keywords: 'export pdf print plot svg png dxf titleblock' },
     { id: 'cad-presets', num: '13', cat: 'drawing', icon: '🗂️', title: 'Architectural Plan Presets', desc: 'Load instant residential & commercial 2D CAD templates for rapid editing.', tabId: 'tab-drawing', focusSelector: '#cad-preset-select', keywords: 'presets floor plan template studio sample' },
     { id: 'cad-layers', num: '14', cat: 'drawing', icon: '🎛️', title: 'CAD Layers & Properties', desc: 'Toggle wall/furniture/dimension visibility, rescale and inspect entities.', tabId: 'tab-drawing', focusSelector: '#cad-layers-list', keywords: 'layers properties rescale entity inspector' },
 
@@ -92,7 +91,7 @@
     { id: 'ind-cost-idx', num: '46', cat: 'indian', icon: '📈', title: 'Regional Cost Index Adj.', desc: 'Apply city/district cost index multipliers across BOQ schedule line items.', tabId: 'tab-indian-codes', subSelector: '[data-ind-sub="dsr"]', focusSelector: '#ind-cost-index', keywords: 'cost index city multiplier dsr variance' },
 
     // AI Copilot & Cloud Vault
-    { id: 'ai-chat', num: '47', cat: 'ai', icon: '🤖', title: 'Gemini 5-Key Engineering Chat', desc: 'Context-aware civil engineering assistant using your active CAD, BIM & FEA.', tabId: 'tab-ai', focusSelector: '#ai-prompt-input', keywords: 'ai copilot gemini assistant chat context' },
+    { id: 'ai-chat', num: '47', cat: 'ai', icon: '🤖', title: 'Engineering chat', desc: 'Context-aware civil engineering assistant using your active CAD, BIM & FEA.', tabId: 'tab-ai', focusSelector: '#ai-prompt-input', keywords: 'ai copilot gemini assistant chat context' },
     { id: 'ai-vision', num: '48', cat: 'ai', icon: '👁️', title: 'Blueprint & Photo Vision AI', desc: 'Upload floor plan snapshots or site photos for instant AI inspection.', tabId: 'tab-ai', focusSelector: '#ai-image-input', keywords: 'ai vision image blueprint photo inspect' },
     { id: 'ai-presets', num: '49', cat: 'ai', icon: '⚡', title: 'IS-456 / M25 / NBC Prompts', desc: 'One-tap reference prompts for IS-456 detailing, IS-10262 M25 & NBC-2016.', tabId: 'tab-ai', focusSelector: '#ai-balancer-strip', keywords: 'm25 is10262 nbc 2016 is456 mix design' },
     { id: 'ai-vault', num: '50', cat: 'ai', icon: '☁️', title: 'Firebase Cloud History Vault', desc: 'Review synced AI chats, DXF/IFC/photo uploads, tool runs & cloud projects.', action: () => document.getElementById('open-cloud-history-btn')?.click(), keywords: 'firebase cloud history uploads sessions firestore' },
@@ -185,47 +184,19 @@
 
   /* ── Hub Collapse & Mode Sync ────────────────────────────────────────── */
   const homeHub = document.getElementById('jk-home-hub');
-  const hubToggleBtn = document.getElementById('jk-hub-toggle-btn');
-  const focusBtn = document.getElementById('jk-focus-btn');
-
-  function setHubCollapsed(collapsed, persist = true) {
-    if (!homeHub) return;
-    homeHub.classList.toggle('is-collapsed', !!collapsed);
-    if (hubToggleBtn) {
-      hubToggleBtn.setAttribute('aria-expanded', String(!collapsed));
-      hubToggleBtn.textContent = collapsed ? '▸ Show Directory' : '▾ Hide Directory';
+  document.getElementById('dock-all').onclick = () => setMobileDrawer(true);
+  document.getElementById('layout-mode-btn').addEventListener('click', () => setMobileDrawer(false));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+      setMobileDrawer(false);
+      sidebarToggleBtn.focus();
     }
-    if (persist) {
-      try { localStorage.setItem(HUB_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) {}
-    }
-  }
-
-  function syncFocusBtnLabel() {
-    if (!focusBtn) return;
-    const isScroll = document.body.classList.contains('vertical-scroll-mode');
-    focusBtn.textContent = isScroll ? '🎯 Focus Studio' : '📜 Scroll All View';
-  }
-
-  hubToggleBtn?.addEventListener('click', () => {
-    setHubCollapsed(!homeHub?.classList.contains('is-collapsed'));
   });
 
-  focusBtn?.addEventListener('click', () => {
-    const isScroll = document.body.classList.contains('vertical-scroll-mode');
-    window.setSuiteLayoutMode?.(isScroll ? 'tabs' : 'scroll');
-    syncFocusBtnLabel();
-  });
-
-  window.addEventListener('suite:layoutmode', syncFocusBtnLabel);
-
-  /* ── Favorites & Recent Persistence ──────────────────────────────────── */
   function loadPersonalLists() {
     readStorageArray(FAVORITES_KEY).forEach((id) => {
       if (findTool(id)) state.favorites.add(id);
     });
-    if (state.favorites.size === 0) {
-      ['est-dxf', 'cad-ai', 'bim-ai-3d', 'str-fea2d', 'plan-gantt'].forEach((id) => state.favorites.add(id));
-    }
     state.recent = readStorageArray(RECENT_KEY).filter((id) => !!findTool(id)).slice(0, 8);
     updatePersonalBadges();
   }
@@ -235,7 +206,6 @@
     state.recent = [id, ...state.recent.filter((x) => x !== id)].slice(0, 8);
     saveStorageArray(RECENT_KEY, state.recent);
     updatePersonalBadges();
-    renderPersonalShelves();
   }
 
   function toggleFavorite(id) {
@@ -244,7 +214,6 @@
     else state.favorites.add(id);
     saveStorageArray(FAVORITES_KEY, Array.from(state.favorites));
     updatePersonalBadges();
-    renderPersonalShelves();
     renderDirectoryGrid();
   }
 
@@ -318,10 +287,13 @@
       const view = btn.dataset.jkView || 'home';
       state.category = view === 'recent' ? 'recent' : view === 'favorites' ? 'favorites' : 'all';
       markSidebarActive(view, null);
-      setHubCollapsed(false);
+      state.query = '';
+      document.getElementById('jk-hub-filter-input').value = '';
+      document.body.classList.add('directory-open');
       renderCategoryPills();
       renderDirectoryGrid();
       setMobileDrawer(false);
+      history.replaceState(null, '', location.pathname + location.search);
       if (homeHub) {
         homeHub.hidden = false;
         homeHub.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -341,75 +313,83 @@
 
   window.addEventListener('suite:tabchange', (e) => {
     const tabId = e?.detail?.tabId;
-    if (tabId) markSidebarActive(null, tabId);
+    if (tabId && !document.body.classList.contains('directory-open')) markSidebarActive(null, tabId);
   });
 
   /* ── Directory Rendering (Personal Shelves, Pills & Grid) ──────────────── */
-  function renderPersonalShelves() {
-    const wrap = document.getElementById('jk-pinned-recent-wrap');
-    const favSec = document.getElementById('jk-favorites-section');
-    const favRow = document.getElementById('jk-favorites-row');
-    const recSec = document.getElementById('jk-recent-section');
-    const recRow = document.getElementById('jk-recent-row');
-    if (!wrap || !favRow || !recRow || !favSec || !recSec) return;
-
-    const favTools = Array.from(state.favorites).map(findTool).filter(Boolean);
-    const recTools = state.recent.map(findTool).filter(Boolean);
-
-    favRow.replaceChildren();
-    favTools.slice(0, 8).forEach((t) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jk-mini-pill';
-      btn.innerHTML = `<span aria-hidden="true">${t.icon}</span><span>${escapeHtml(t.title)}</span>`;
-      btn.addEventListener('click', () => launchTool(t));
-      favRow.appendChild(btn);
-    });
-    favSec.hidden = favTools.length === 0;
-
-    recRow.replaceChildren();
-    recTools.forEach((t) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jk-mini-pill';
-      btn.innerHTML = `<span aria-hidden="true">${t.icon}</span><span>${escapeHtml(t.title)}</span>`;
-      btn.addEventListener('click', () => launchTool(t));
-      recRow.appendChild(btn);
-    });
-    recSec.hidden = recTools.length === 0;
-    wrap.hidden = favSec.hidden && recSec.hidden;
+  const paths = {
+    grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    list:'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+    clock:'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',
+    star:'M12 2l3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1z',
+    estimation:'M5 2h14v20H5zM8 6h8M9 10h.2m5 0h.2M9 14h.2m5 0h.2M9 18h.2m5 0h.2',
+    drawing:'M3 21V3l18 18zM7 12v5h5M3 9h2M3 14h2',
+    modeling:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
+    structural:'M3 3h18v3h-7v12h7v3H3v-3h7V6H3z',
+    planning:'M3 5h18v16H3zM7 2v6m10-6v6M3 10h18M7 14h5m0 3h5',
+    site:'M2 16h20v4H2zM4 16q0-9 6-9m4 0q6 0 6 9M10 12V4h4v8',
+    survey:'M12 3a9 9 0 1 0 .01 0M16 8l-3 6-5 2 3-6z',
+    specialized:'M2 18 9 5l8 13zM13 11l3-5 6 12h-5',
+    indian:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+    ai:'M10 5Q9 13 2 14q7 1 8 8 1-7 8-8-7-1-8-9M18 2v7m-3.5-3.5h7',
+    about:'M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v.4',
+    cloud:'M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 1 1 0 8z',
+    folder:'M2 5h8l2 3h10v12H2z',
+    down:'M6 9l6 6 6-6', menu:'M2 4h20v16H2zM9 4v16',
+    search:'M10 3a7.5 7.5 0 1 0 .01 0M16 16l5 5',
+    sun:'M12 7a5 5 0 1 0 .01 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+    moon:'M20 15A9 9 0 0 1 9 3a9.5 9.5 0 1 0 11 12z',
+    upload:'M12 16V3M7 8l5-5 5 5M3 15v5h18v-5',
+    arrow:'M5 19 19 5M6 5h13v13',
+    'est-dxf':'M4 2h11l5 5v15H4zM14 2v6h6M8 18v-7l7 7z',
+    'est-carbon':'M3 21 14 10M6 18C-3 4 14 7 21 3c0 10-2 20-15 15z',
+    'est-ve':'M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 22h4',
+    'est-budget':'M2 7h20v13H2zM3 7l14-5 1 5M22 11h-7v5h7',
+    'est-house-calc':'M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9',
+    'est-rates':'M2 6h4m5 0h11M6 4h5v4H6zM2 17h12m5 0h3M14 15h5v4h-5z',
+    'est-erp':'M9 15l6-6M8 10l-4 4a4 4 0 0 0 6 6l4-4M10 8l4-4a4 4 0 0 1 6 6l-4 4'
+  };
+  function icon(key) {
+    return `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
   }
+  document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon));
 
+  window.addEventListener('buildx:theme-changed', ({detail}) => {
+    document.getElementById('theme-toggle-btn').innerHTML = icon(detail.theme === 'dark' ? 'sun' : 'moon');
+  });
+
+  const category = document.getElementById('jk-cat-pills');
   function renderCategoryPills() {
-    const host = document.getElementById('jk-cat-pills');
-    if (!host) return;
-    host.replaceChildren();
-
-    const filters = [
-      { key: 'all', label: `All (${BUILDX_CATALOG.length})` },
-      { key: 'favorites', label: `★ Pinned (${state.favorites.size})` },
-      { key: 'recent', label: `🕘 Recent (${state.recent.length})` },
-      ...Object.keys(CATEGORY_META)
-        .filter((k) => k !== 'all')
-        .map((k) => {
-          const cnt = BUILDX_CATALOG.filter((t) => t.cat === k).length;
-          return { key: k, label: `${CATEGORY_META[k].label} (${cnt})` };
-        })
-    ];
-
-    filters.forEach((f) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jk-cat-pill' + (state.category === f.key ? ' active' : '');
-      btn.textContent = f.label;
-      btn.addEventListener('click', () => {
-        state.category = f.key;
-        renderCategoryPills();
-        renderDirectoryGrid();
-      });
-      host.appendChild(btn);
-    });
+    category.replaceChildren(new Option('All disciplines', 'all'),
+      new Option('Favorites','favorites'), new Option('Recently used','recent'));
+    for (const [key, meta] of Object.entries(CATEGORY_META)) {
+      if (key !== 'all') category.add(new Option(meta.label, key));
+    }
+    category.value = state.category;
   }
+  category.onchange = () => {
+    state.category = category.value;
+    markSidebarActive(['favorites','recent'].includes(state.category) ? state.category : 'home');
+    renderDirectoryGrid();
+  };
+  document.querySelectorAll('[data-launch]').forEach(button => {
+    button.addEventListener('click', () => launchTool(button.dataset.launch));
+  });
+
+  const viewButtons = document.querySelectorAll('.views [data-view]');
+  function setDirectoryView(view) {
+    document.getElementById('jk-catalog-grid').classList.toggle('compact', view === 'list');
+    viewButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view));
+  }
+  try {
+    if (localStorage.getItem('buildx_directory_view') === 'grid') setDirectoryView('grid');
+  } catch (_) {}
+  viewButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      setDirectoryView(button.dataset.view);
+      try { localStorage.setItem('buildx_directory_view', button.dataset.view); } catch (_) {}
+    });
+  });
 
   function filterCatalog(cat, queryText) {
     const q = (queryText || '').trim().toLowerCase();
@@ -430,13 +410,21 @@
     const grid = document.getElementById('jk-catalog-grid');
     if (!grid) return;
     const list = filterCatalog(state.category, state.query);
+    if (state.category === 'recent') list.sort((a,b) => state.recent.indexOf(a.id) - state.recent.indexOf(b.id));
+    document.getElementById('tool-count').textContent = list.length;
+    const personal = ['recent', 'favorites'].includes(state.category);
+    document.querySelector('.studio-launchers').hidden = personal;
+    document.querySelector('.directory-controls h2').firstChild.textContent =
+      state.category === 'recent' ? 'Recently used ' : state.category === 'favorites' ? 'Favorites ' : 'Tool directory ';
     grid.replaceChildren();
 
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'jk-cmd-empty';
       empty.style.gridColumn = '1 / -1';
-      empty.textContent = 'No matching BUILDX tools found. Try clearing the search filter or pressing ⌘K.';
+      empty.textContent = state.query ? 'No matches. Try another search or change the discipline.'
+        : state.category === 'favorites' ? 'Select the star next to a tool to save it here.'
+        : 'Tools you open will appear here.';
       grid.appendChild(empty);
       return;
     }
@@ -444,39 +432,27 @@
     list.forEach((tool) => {
       const card = document.createElement('article');
       card.className = 'jk-tool-card';
-      card.tabIndex = 0;
+      card.dataset.tool = tool.id;
       const meta = CATEGORY_META[tool.cat] || { label: tool.cat, accent: '#2563eb' };
       card.style.setProperty('--jk-card-accent', meta.accent);
       const isFav = state.favorites.has(tool.id);
 
       card.innerHTML = `
-        <div class="jk-card-top">
-          <span class="jk-card-num">${tool.num}</span>
-          <span class="jk-card-icon" aria-hidden="true">${tool.icon}</span>
-          <h3 class="jk-card-title">${escapeHtml(tool.title)}</h3>
-          <button type="button" class="jk-star-btn" aria-pressed="${isFav}" title="${isFav ? 'Unpin from Favorites' : 'Pin to Favorites'}">${isFav ? '★' : '☆'}</button>
-        </div>
-        <p class="jk-card-desc">${escapeHtml(tool.desc)}</p>
-        <div class="jk-card-foot">
-          <span class="jk-card-cat">${escapeHtml(meta.label)}</span>
-          <span class="jk-card-open">Open →</span>
-        </div>`;
+        <span class="tile-icon">${icon(paths[tool.id] ? tool.id : tool.cat)}</span>
+        <button class="jk-star-btn" aria-pressed="${isFav}" aria-label="Favorite ${escapeHtml(tool.title)}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" >${icon('star')}</button>
+        <h3><button class="tool-link" type="button">${escapeHtml(tool.title)}</button></h3>
+        <p>${escapeHtml(tool.desc)}</p>
+        <footer>${escapeHtml(meta.label)}${icon('arrow')}</footer>`;
 
       const starBtn = card.querySelector('.jk-star-btn');
       starBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleFavorite(tool.id);
+        grid.querySelector(`[data-tool="${tool.id}"] .jk-star-btn`)?.focus({preventScroll:true});
         renderCategoryPills();
       });
 
-      card.addEventListener('click', () => launchTool(tool));
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          launchTool(tool);
-        }
-      });
-
+      card.querySelector('.tool-link').addEventListener('click', () => launchTool(tool));
       grid.appendChild(card);
     });
   }
@@ -515,7 +491,7 @@
       const meta = CATEGORY_META[tool.cat] || { label: tool.cat };
       row.innerHTML = `
         <div class="jk-cmd-item-main">
-          <span aria-hidden="true">${tool.icon}</span>
+          <span aria-hidden="true">${icon(tool.cat)}</span>
           <div class="jk-cmd-item-text">
             <strong>${escapeHtml(tool.title)}</strong>
             <span>${escapeHtml(tool.desc)}</span>
@@ -727,11 +703,6 @@
     dropInput?.click();
   });
 
-  dropZone?.addEventListener('click', (e) => {
-    if (e.target.closest('button, a, input, #jk-drop-route-bar')) return;
-    dropInput?.click();
-  });
-
   dropZone?.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target === dropZone) {
       e.preventDefault();
@@ -787,18 +758,14 @@
   /* ── Boot ────────────────────────────────────────────────────────────── */
   function initJellyKitShell() {
     loadPersonalLists();
-    renderPersonalShelves();
     renderCategoryPills();
     renderDirectoryGrid();
-    syncFocusBtnLabel();
-
-    if (document.body.dataset.initialTab === 'about') {
-      setHubCollapsed(true, false);
-      markSidebarActive(null, 'tab-about');
+    const hash = location.hash.slice(1) || document.body.dataset.initialTab;
+    const tab = [...document.querySelectorAll('.suite-tab')].find(item => item.dataset.hash === hash);
+    if (tab && (location.hash || hash !== 'estimation' || location.search.includes('tab='))) {
+      window.selectSuiteTab(tab.id);
+      markSidebarActive(null, tab.id);
     } else {
-      try {
-        if (localStorage.getItem(HUB_COLLAPSED_KEY) === '1') setHubCollapsed(true, false);
-      } catch (_) {}
       markSidebarActive('home', null);
     }
   }

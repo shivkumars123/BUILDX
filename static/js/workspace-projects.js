@@ -33,7 +33,7 @@
       try { localStorage.setItem('constructai_theme', theme); } catch (_) {}
     }
     if (themeBtn) {
-      themeBtn.textContent = theme === 'dark' ? '☀️ Light' : '🌙 Dark';
+      themeBtn.title = theme === 'dark' ? 'Light mode' : 'Dark mode';
     }
     window.dispatchEvent(new CustomEvent('buildx:theme-changed', { detail: { theme } }));
   }
@@ -256,11 +256,11 @@
       const user = data.user;
       if (authBtn) {
         if (user) {
-          authBtn.textContent = `👤 ${user.name}`;
+          authBtn.textContent = `${user.name}`;
         } else if (window.__fbCurrentUser) {
-          authBtn.textContent = `👤 ${window.__fbCurrentUser.displayName}`;
+          authBtn.textContent = `${window.__fbCurrentUser.displayName}`;
         } else {
-          authBtn.textContent = '👤 Free Sign In';
+          authBtn.textContent = 'Sign in';
         }
       }
       if (logoutBtn) logoutBtn.hidden = !user;

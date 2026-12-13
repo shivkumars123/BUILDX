@@ -149,7 +149,7 @@ if (widgetRoots.length || aboutPanel) {
         role: currentRole,
       };
       if (headerAuthBtn) {
-        headerAuthBtn.textContent = `👤 ${resolvedDisplayName(user)}`;
+        headerAuthBtn.textContent = `${resolvedDisplayName(user)}`;
       }
     } else {
       window.__fbCurrentUser = null;

@@ -11,8 +11,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"/>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/suite.css') }}?v=20261210j"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workbench.css') }}?v=2"/>
 </head>
-<body data-initial-tab="{{ initial_tab|default('estimation') }}">
+<body class="directory-open" data-initial-tab="{{ initial_tab|default('estimation') }}">
 {% macro firebase_auth_widget(prefix) %}
 <div id="fb-auth-widget-{{ prefix }}" data-fb-prefix="{{ prefix }}">
   <div id="fb-{{ prefix }}-status" class="alert alert-info" role="status" aria-live="polite" style="font-size:0.82rem;margin-bottom:12px">
@@ -95,7 +96,7 @@
       </select>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <button type="button" class="btn btn-outline btn-sm" data-fb-save-profile style="flex:1">💾 Save Profile</button>
+      <button type="button" class="btn btn-outline btn-sm" data-fb-save-profile style="flex:1">Save Profile</button>
       <button type="button" class="btn btn-sm" data-fb-logout style="background:#fee2e2;color:#991b1b">Sign Out</button>
     </div>
     <button type="button" class="btn btn-primary btn-sm" data-open-cloud-history="chats" style="width:100%">☁️ My Saved Chats, Uploads &amp; History</button>
@@ -113,167 +114,112 @@
 
   <aside id="jk-sidebar" class="jk-sidebar" aria-label="BUILDX Tool Categories">
     <div class="jk-sidebar-top">
-      <a href="/" class="jk-sidebar-brand">
-        <span class="jk-brand-mark" aria-hidden="true">📐</span>
-        <span>
-          <strong>BUILDX</strong>
-          <small>54 Engineering Tools</small>
-        </span>
-      </a>
+      <a href="/" class="jk-sidebar-brand" aria-label="BUILDX home">
+        <svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#609dff" d="M1 9 17 0l16 9-6 3.5L17 7 7 12.5V24l10 5.5v6L1 27z"/><path fill="currentColor" d="m10 14 7-4 6.5 3.7L17 17.5zm0 3 7 4 16-9v6l-16 9-7-4zm10 11.5 13-7V27l-13 7.2z"/></svg>
+        <strong>BUILD<b>X</b></strong></a>
       <button type="button" id="jk-sidebar-close-btn" class="dialog-close jk-mobile-close" aria-label="Close navigation drawer">×</button>
     </div>
 
-    <div class="jk-sidebar-search-wrap">
-      <button type="button" id="jk-sidebar-search-btn" class="jk-search-trigger" aria-label="Search all engineering tools (Command+K)">
-        <span>🔍 Search tools…</span>
-        <kbd>⌘K</kbd>
-      </button>
-    </div>
-
     <nav class="jk-sidebar-nav" aria-label="Primary Workspace Sections">
-      <div class="jk-nav-group-label">Overview</div>
+      <div class="jk-nav-group-label">Workspace</div>
       <button type="button" class="jk-nav-item active" data-jk-view="home">
-        <span class="jk-nav-icon" aria-hidden="true">🏠</span>
-        <span class="jk-nav-title">Directory &amp; Drop</span>
+        <i data-icon="grid"></i>
+        <span class="jk-nav-title">All tools</span>
         <span class="jk-nav-count" id="jk-count-all">54</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-view="recent">
-        <span class="jk-nav-icon" aria-hidden="true">🕘</span>
-        <span class="jk-nav-title">Recent Tools</span>
+        <i data-icon="clock"></i>
+        <span class="jk-nav-title">Recently used</span>
         <span class="jk-nav-count" id="jk-count-recent">0</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-view="favorites">
-        <span class="jk-nav-icon" aria-hidden="true">★</span>
-        <span class="jk-nav-title">Pinned Favorites</span>
+        <i data-icon="star"></i>
+        <span class="jk-nav-title">Favorites</span>
         <span class="jk-nav-count" id="jk-count-favs">0</span>
       </button>
 
-      <div class="jk-nav-group-label">Engineering Studios</div>
+      <div class="jk-nav-group-label">Engineering studios</div>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-estimation">
-        <span class="jk-nav-icon" aria-hidden="true">📊</span>
+        <i data-icon="estimation"></i>
         <span class="jk-nav-title">Estimation &amp; BOQ</span>
         <span class="jk-nav-count">8</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-drawing">
-        <span class="jk-nav-icon" aria-hidden="true">📐</span>
+        <i data-icon="drawing"></i>
         <span class="jk-nav-title">2D CAD Drafting</span>
         <span class="jk-nav-count">6</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-modeling">
-        <span class="jk-nav-icon" aria-hidden="true">🏗️</span>
+        <i data-icon="modeling"></i>
         <span class="jk-nav-title">3D BIM &amp; IFC</span>
         <span class="jk-nav-count">7</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-structural">
-        <span class="jk-nav-icon" aria-hidden="true">🔬</span>
-        <span class="jk-nav-title">STAAD &amp; ETABS FEA</span>
+        <i data-icon="structural"></i>
+        <span class="jk-nav-title">Structural analysis</span>
         <span class="jk-nav-count">4</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-planning">
-        <span class="jk-nav-icon" aria-hidden="true">📅</span>
+        <i data-icon="planning"></i>
         <span class="jk-nav-title">Planning &amp; CPM</span>
         <span class="jk-nav-count">4</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-site">
-        <span class="jk-nav-icon" aria-hidden="true">👷</span>
+        <i data-icon="site"></i>
         <span class="jk-nav-title">Site Ops &amp; QA</span>
         <span class="jk-nav-count">4</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-survey">
-        <span class="jk-nav-icon" aria-hidden="true">🧭</span>
+        <i data-icon="survey"></i>
         <span class="jk-nav-title">Surveying</span>
         <span class="jk-nav-count">5</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-specialized">
-        <span class="jk-nav-icon" aria-hidden="true">🛣️</span>
+        <i data-icon="specialized"></i>
         <span class="jk-nav-title">Geo · Water · Roads</span>
         <span class="jk-nav-count">4</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-indian-codes">
-        <span class="jk-nav-icon" aria-hidden="true">🇮🇳</span>
+        <i data-icon="indian"></i>
         <span class="jk-nav-title">Indian Codes &amp; DSR</span>
         <span class="jk-nav-count">4</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-ai">
-        <span class="jk-nav-icon" aria-hidden="true">🤖</span>
+        <i data-icon="ai"></i>
         <span class="jk-nav-title">AI Copilot</span>
         <span class="jk-nav-count">5</span>
       </button>
       <button type="button" class="jk-nav-item" data-jk-tab="tab-about">
-        <span class="jk-nav-icon" aria-hidden="true">ℹ️</span>
+        <i data-icon="about"></i>
         <span class="jk-nav-title">About &amp; Cloud</span>
         <span class="jk-nav-count">3</span>
       </button>
     </nav>
 
     <div class="jk-sidebar-foot">
-      <div class="jk-sidebar-pill">✓ 100% Free · Browser &amp; Cloud · Zero Paywalls</div>
-      <div class="jk-sidebar-links">
-        <button type="button" class="jk-link-btn" data-open-cloud-history="chats">☁️ Cloud History</button>
-        <button type="button" class="jk-link-btn" onclick="window.selectSuiteTab?.('tab-about')">💬 Feedback</button>
-      </div>
+      <button class="jk-nav-item" id="open-cloud-history-btn" data-open-cloud-history="chats"><i data-icon="cloud"></i>Cloud history</button>
+      <button class="jk-nav-item" id="layout-mode-btn" aria-pressed="false"></button>
     </div>
   </aside>
 
   <div class="app-workspace-col">
 
-<header class="suite-header">
-  <div class="brand-wrap">
-    <button type="button" id="jk-sidebar-toggle" class="meta-chip jk-menu-btn" aria-label="Toggle tool categories sidebar" aria-expanded="true">☰</button>
-    <div class="brand-logo" aria-hidden="true">📐</div>
-    <div class="brand-copy">
-      <h1>
-        BUILDX
-        <span class="free-pill">Open · Free</span>
-      </h1>
-      <p>54 Civil Engineering Tools · Zero Paywalls</p>
-    </div>
-  </div>
-  <button type="button" id="open-cmd-palette-btn" class="jk-top-search" aria-label="Quick search any engineering tool (Command+K)">
-    <span class="jk-top-search-label">🔍 Search 54 tools (DXF, STAAD, ETABS, BOQ, CPM, DSR)…</span>
-    <kbd>⌘K</kbd>
-  </button>
-  <div class="header-meta">
-    <span class="meta-chip desktop-only">IS-456 · DSR</span>
-    <button type="button" id="open-cloud-history-btn" class="meta-chip" data-open-cloud-history="chats" aria-label="Open Firebase Cloud History and Uploads">☁️ Cloud</button>
-    <button type="button" id="header-about-btn" class="meta-chip" onclick="window.selectSuiteTab?.('tab-about')">ℹ️ About</button>
-    <button type="button" id="layout-mode-btn" class="meta-chip meta-chip-accent" aria-pressed="true" aria-label="Toggle between Tabs and Vertical Scroll All modules view">📜 Scroll All ✓</button>
-    <button type="button" id="theme-toggle-btn" class="meta-chip" aria-label="Toggle light or dark theme">🌙 Dark</button>
-    <button type="button" id="auth-open-btn" class="meta-chip meta-chip-accent">{% if current_user %}👤 {{ current_user.name }}{% else %}👤 Sign In{% endif %}</button>
-    <button type="button" id="mobile-modules-btn" class="meta-chip mobile-only-chip" popovertarget="mobile-modules-popover" popovertargetaction="toggle" aria-controls="mobile-modules-popover" aria-label="All engineering modules">☰ Modules</button>
-    <a class="meta-chip desktop-only" href="/health" target="_blank" rel="noopener">OK</a>
-  </div>
+<header class="work-head">
+  <button id="jk-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="true"><i data-icon="menu"></i></button>
+  <button class="projects" popovertarget="projects"><i data-icon="folder"></i><span id="project-label">My projects</span><span class="mini-brand">BUILDX</span><i data-icon="down"></i></button>
+  <button id="open-cmd-palette-btn" aria-label="Search tools"><i data-icon="search"></i><span>Search tools…</span><kbd>Ctrl K</kbd></button>
+  <button id="theme-toggle-btn" aria-label="Toggle theme"><i data-icon="moon"></i></button>
+  <button id="auth-open-btn">{% if current_user %}{{ current_user.name }}{% else %}Sign in{% endif %}</button>
 </header>
-
-<div id="mobile-modules-popover" class="mobile-modules-popover" popover="auto" aria-label="All Engineering Modules">
-  <div class="mobile-popover-head">
-    <span>BUILDX Modules</span>
-    <button type="button" class="dialog-close" popovertarget="mobile-modules-popover" popovertargetaction="hide" aria-label="Close modules menu">×</button>
-  </div>
-  <div class="mobile-modules-grid">
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-estimation">📊 Estimation &amp; BOQ</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-drawing">📐 2D CAD Drawing</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-modeling">🏗️ 3D BIM &amp; IFC</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-structural">🔬 STAAD / ETABS FEA</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-planning">📅 CPM Planning</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-site">👷 Site Ops &amp; QA</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-survey">🧭 Surveying</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-specialized">🛣️ Geo / Water / Roads</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-indian-codes">🇮🇳 Indian Codes &amp; DSR</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-ai">🤖 AI Copilot</button>
-    <button type="button" class="mobile-mod-btn" data-mobile-tab="tab-about">ℹ️ About &amp; Firebase</button>
-  </div>
-</div>
-
-<div class="workspace-bar" aria-label="Project Workspace">
+<div popover id="projects">
   <div class="workspace-group">
     <label for="ws-project-select">Project</label>
     <select id="ws-project-select"><option value="">— Unsaved Workspace —</option></select>
     <input type="text" id="ws-project-name" value="Residential Civil Project" aria-label="Active Project Name"/>
     <div class="workspace-actions">
-      <button type="button" id="ws-save-btn" class="btn btn-success btn-sm">💾 Save</button>
-      <button type="button" id="ws-new-btn" class="btn btn-outline btn-sm">📄 New</button>
-      <button type="button" id="ws-del-btn" class="btn btn-danger-soft btn-sm">🗑️ Delete</button>
+      <button type="button" id="ws-save-btn" class="btn btn-success btn-sm">Save</button>
+      <button type="button" id="ws-new-btn" class="btn btn-outline btn-sm">New</button>
+      <button type="button" id="ws-del-btn" class="btn btn-danger-soft btn-sm">Delete</button>
     </div>
   </div>
   <div id="ws-status" style="font-weight:600"></div>
@@ -342,54 +288,44 @@
 <main class="suite-main">
 
   <section id="jk-home-hub" class="jk-home-hub" aria-label="BUILDX Free Engineering Tool Directory">
-    <div class="jk-hero-bar">
-      <div class="jk-hero-copy">
-        <span class="jk-kicker">00 · BUILDX DIRECTORY · FREE FOREVER</span>
-        <h2>Every civil engineering tool in one calm studio.</h2>
-        <p>CAD drafting, 3D BIM, STAAD &amp; ETABS analysis, quantity takeoff, CPM scheduling, surveying, and Indian DSR codes — drop a file, press <kbd>⌘K</kbd>, or pick any tool below.</p>
-      </div>
-      <div class="jk-hero-actions">
-        <button type="button" id="jk-focus-btn" class="btn btn-outline btn-sm" title="Focus on single studio at a time (Tabs Mode)">🎯 Focus Studio</button>
-        <button type="button" id="jk-hub-toggle-btn" class="btn btn-outline btn-sm" aria-expanded="true" title="Collapse or expand tool directory">▾ Hide Directory</button>
-      </div>
-    </div>
 
     <div id="jk-hub-body" class="jk-hub-body">
       <div id="jk-universal-drop" class="jk-universal-drop" tabindex="0" role="region" aria-label="Universal engineering file drop zone">
         <input type="file" id="jk-universal-file-input" accept=".dxf,.ifc,.json,.csv,.txt,.sdr,.gsi,.xyz,.pts,.png,.jpg,.jpeg,.webp" hidden/>
-        <div class="jk-drop-main">
-          <div class="jk-drop-icon" aria-hidden="true">📥</div>
-          <div class="jk-drop-text">
-            <strong>Drop any engineering file</strong>
-            <span>We detect the format and route it straight to the right BUILDX studio — zero clutter.</span>
+        <div class="import-copy">
+          <div>
+            <h1>Engineering workspace</h1>
+            <p>Launch a studio or drop a DXF, IFC, CSV or image file here.</p>
           </div>
-          <button type="button" id="jk-drop-pick-btn" class="btn btn-primary btn-sm">Choose File</button>
-        </div>
-        <div class="jk-drop-formats" aria-label="Supported file formats">
-          <span>.DXF</span><span>.IFC</span><span>.JSON</span><span>.CSV / .SDR / .GSI</span><span>.PNG / .JPG</span>
+          <button id="jk-drop-pick-btn"><i data-icon="upload"></i>Import file</button>
         </div>
         <div id="jk-drop-route-bar" class="jk-drop-route-bar" hidden></div>
       </div>
 
-      <div id="jk-pinned-recent-wrap" class="jk-personal-strip" hidden>
-        <div id="jk-favorites-section" class="jk-mini-shelf" hidden>
-          <div class="jk-mini-head"><span>★ Pinned Favorites</span></div>
-          <div id="jk-favorites-row" class="jk-mini-pills"></div>
-        </div>
-        <div id="jk-recent-section" class="jk-mini-shelf" hidden>
-          <div class="jk-mini-head"><span>🕘 Recent Tools</span></div>
-          <div id="jk-recent-row" class="jk-mini-pills"></div>
+      <nav class="studio-launchers" aria-label="Launch a studio">
+        {% for tool, drawing, label in [
+          ('est-dxf', 'estimate', 'Cost estimation'),
+          ('cad-draft', 'plan', '2D drafting'),
+          ('bim-orbit', 'building', '3D modeling'),
+          ('str-fea2d', 'bridge', 'Structural analysis')
+        ] %}
+          <button type="button" data-launch="{{ tool }}">
+            <img src="{{ url_for('static', filename=drawing ~ '.svg') }}" alt=""/>
+            <span>{{ label }}<i data-icon="arrow"></i></span>
+          </button>
+        {% endfor %}
+      </nav>
+
+      <div class="directory-controls">
+        <h2>Tool directory <output id="tool-count"></output></h2>
+        <label class="filter-box"><i data-icon="search"></i><input type="search" id="jk-hub-filter-input" placeholder="Filter tools…" aria-label="Filter tools"></label>
+        <select id="jk-cat-pills" aria-label="Filter by discipline"></select>
+        <div class="views">
+          <button data-view="grid" aria-label="Grid view" aria-pressed="false"><i data-icon="grid"></i></button>
+          <button data-view="list" aria-label="List view" aria-pressed="true"><i data-icon="list"></i></button>
         </div>
       </div>
-
-      <div class="jk-catalog-toolbar">
-        <div id="jk-cat-pills" class="jk-cat-pills" role="group" aria-label="Filter tools by engineering discipline"></div>
-        <div class="jk-inline-filter">
-          <input type="search" id="jk-hub-filter-input" placeholder="Filter tools (e.g. ETABS, BBS, Carbon, Traverse, DSR)…" aria-label="Filter BUILDX tools"/>
-        </div>
-      </div>
-
-      <div id="jk-catalog-grid" class="jk-catalog-grid"></div>
+      <div id="jk-catalog-grid" class="jk-catalog-grid compact"></div>
     </div>
   </section>
 
@@ -401,8 +337,8 @@
 
       <div class="est-hero">
         <div>
-          <h2>Cost Estimation, BOQ, Budget &amp; Carbon Suite</h2>
-          <p>Every estimation tool in one place: AutoCAD DXF parsing with ML+IS-456 cost blending, instant no-DXF quick estimates, house cost calculator, live market rate manager, budget optimiser, and BIM/Procore/MS-Project exports.</p>
+          <h2>Cost estimation</h2>
+          <p>Measure quantities from a drawing or estimate costs from floor area.</p>
           <div class="badge-row">
             <span class="hero-badge">IS-456:2000</span>
             <span class="hero-badge">NBC-2016</span>
@@ -1667,7 +1603,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
                   <label for="dpr-photo">Site Progress Photo (JPG/PNG/WebP)</label>
                   <input type="file" id="dpr-photo" accept=".jpg,.jpeg,.png,.webp"/>
                 </div>
-                <button type="submit" class="btn btn-success">💾 Save DPR Entry</button>
+                <button type="submit" class="btn btn-success">Save DPR Entry</button>
               </div>
               <div id="dpr-photo-preview" style="margin-bottom:10px"></div>
             </form>
@@ -1750,7 +1686,7 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
               </fieldset>
               <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">
                 <button type="button" class="btn btn-outline" id="pour-eval-btn">🔬 Check IS-456 Acceptance</button>
-                <button type="submit" class="btn btn-success">💾 Save Pour Card</button>
+                <button type="submit" class="btn btn-success">Save Pour Card</button>
               </div>
               <div id="pour-eval-result" class="alert alert-info" hidden style="margin-bottom:14px"></div>
             </form>
@@ -2652,28 +2588,28 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 
 <nav class="mobile-dock" aria-label="Quick Module Navigation">
   <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-estimation">
-    <span aria-hidden="true">📊</span><span>Estimate</span>
+    <i data-icon="estimation"></i><span>Estimate</span>
   </button>
   <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-drawing">
-    <span aria-hidden="true">📐</span><span>CAD</span>
+    <i data-icon="drawing"></i><span>CAD</span>
   </button>
   <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-modeling">
-    <span aria-hidden="true">🏗️</span><span>3D BIM</span>
+    <i data-icon="modeling"></i><span>3D BIM</span>
   </button>
   <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-structural">
-    <span aria-hidden="true">🔬</span><span>FEA</span>
+    <i data-icon="structural"></i><span>FEA</span>
   </button>
   <button type="button" class="mobile-dock-btn" data-mobile-tab="tab-ai">
-    <span aria-hidden="true">🤖</span><span>AI</span>
+    <i data-icon="ai"></i><span>AI</span>
   </button>
-  <button type="button" class="mobile-dock-btn" popovertarget="mobile-modules-popover" popovertargetaction="toggle" aria-controls="mobile-modules-popover">
-    <span aria-hidden="true">☰</span><span>All</span>
+  <button type="button" class="mobile-dock-btn" id="dock-all" aria-controls="jk-sidebar">
+    <i data-icon="grid"></i><span>All</span>
   </button>
 </nav>
 
 <dialog id="cmd-palette-dialog" class="suite-dialog jk-cmd-dialog" closedby="any" aria-labelledby="cmd-palette-title">
   <div class="dialog-head">
-    <h4 id="cmd-palette-title">🔍 BUILDX Command Search</h4>
+    <h4 id="cmd-palette-title">Search tools</h4>
     <button type="button" class="dialog-close" onclick="this.closest('dialog').close()" aria-label="Close command search">×</button>
   </div>
   <div class="jk-cmd-body">
@@ -2686,8 +2622,8 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 </dialog>
 
 <script>window.__FIREBASE_CONFIG__ = {{ firebase_config | default({}, true) | tojson }};</script>
-<script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261210j"></script>
-<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261210n"></script>
+<script src="{{ url_for('static', filename='js/suite-core.js') }}?v=20261213b"></script>
+<script src="{{ url_for('static', filename='js/jellykit-shell.js') }}?v=20261213b"></script>
 <script src="{{ url_for('static', filename='js/drawing-cad.js') }}?v=20261210e"></script>
 <script src="{{ url_for('static', filename='js/modeling-3d.js') }}?v=20261210n"></script>
 <script src="{{ url_for('static', filename='js/planning-cpm.js') }}?v=20261209m"></script>
@@ -2695,8 +2631,8 @@ curl -X POST /api/planning/cpm -H "Content-Type: application/json" -d '{"tasks":
 <script src="{{ url_for('static', filename='js/site-ops.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/surveying.js') }}?v=20261210f"></script>
 <script src="{{ url_for('static', filename='js/specialized-indian.js') }}?v=20261210f"></script>
-<script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261210n"></script>
+<script type="module" src="{{ url_for('static', filename='js/about-feedback.js') }}?v=20261213b"></script>
 <script src="{{ url_for('static', filename='js/ai-assistant.js') }}?v=20261210f"></script>
-<script src="{{ url_for('static', filename='js/workspace-projects.js') }}?v=20261210e"></script>
+<script src="{{ url_for('static', filename='js/workspace-projects.js') }}?v=20261213b"></script>
 </body>
 </html>

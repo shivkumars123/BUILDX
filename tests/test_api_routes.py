@@ -10,6 +10,8 @@ def test_all_ui_and_static_routes():
         '/', '/health', '/quick-estimate', '/house-cost-calculator',
         '/ml-metrics', '/rates-manager', '/budget-dashboard', '/budget-optimizer',
         '/api/benchmarks', '/api/ai/status',
+        '/static/css/workbench.css', '/static/bridge.svg',
+        '/static/estimate.svg', '/static/plan.svg', '/static/building.svg',
         '/static/css/suite.css', '/static/js/suite-core.js',
         '/static/js/drawing-cad.js', '/static/js/modeling-3d.js',
         '/static/js/planning-cpm.js', '/static/js/structural-fea.js',
@@ -412,7 +414,7 @@ def test_buildx_about_feedback_and_firebase_config():
         assert 'data-fb-otp-form' not in html
         assert 'viewport-fit=cover' in html
         assert 'class="mobile-dock"' in html
-        assert 'id="mobile-modules-popover"' in html
+        assert 'id="dock-all" aria-controls="jk-sidebar"' in html
         assert 'id="cloud-history-dialog"' in html
         assert 'id="open-cloud-history-btn"' in html
         assert 'id="ai-session-select"' in html
@@ -448,6 +450,13 @@ def test_jellykit_shell_directory_and_cmd_palette():
         'id="jk-home-hub"',
         'id="jk-universal-drop"',
         'id="jk-catalog-grid"',
+        'data-launch="est-dxf"',
+        'data-launch="cad-draft"',
+        'data-launch="bim-orbit"',
+        'data-launch="str-fea2d"',
+        'data-view="grid"',
+        'data-view="list"',
+        'popovertarget="projects"',
         'id="cmd-palette-dialog"',
         'id="open-cmd-palette-btn"',
         'jellykit-shell.js'

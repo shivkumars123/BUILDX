@@ -21,7 +21,7 @@
   const layoutModeBtn = document.getElementById('layout-mode-btn');
   const floatNav = document.getElementById('scroll-float-nav');
   const scrollDeptPill = document.getElementById('scroll-dept-pill');
-  let layoutMode = 'scroll';
+  let layoutMode = 'tabs';
   let activeTabId = tabs[0]?.id || 'tab-estimation';
   let scrollRafPending = false;
   const wokenScrollPanels = new Set();
@@ -167,7 +167,7 @@
     if (layoutModeBtn) {
       layoutModeBtn.setAttribute('aria-pressed', String(isScroll));
       layoutModeBtn.classList.toggle('meta-chip-accent', isScroll);
-      layoutModeBtn.textContent = isScroll ? '📜 Scroll All ✓' : '🗂️ Tab View';
+      layoutModeBtn.textContent = isScroll ? 'Switch to single studio' : 'Show all studios';
     }
     if (persist) {
       try { localStorage.setItem(LAYOUT_STORAGE_KEY, layoutMode); } catch (_) {}
@@ -195,6 +195,7 @@
 
   function selectSuiteTab(tabId, { focusTab = false, updateHash = true } = {}) {
     const targetTab = tabs.find((t) => t.id === tabId) || tabs[0];
+    if (updateHash) document.body.classList.remove('directory-open');
     setTabIndicators(targetTab);
 
     if (layoutMode === 'scroll') {
@@ -226,6 +227,9 @@
       try { targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
     }
     if (focusTab) targetTab.focus();
+    if (updateHash && layoutMode === 'tabs') {
+      panels.get(targetTab.id)?.scrollIntoView({ block: 'start' });
+    }
     if (updateHash && targetTab.dataset.hash) {
       try { history.replaceState(null, '', '#' + targetTab.dataset.hash); } catch (_) {}
     }
@@ -236,6 +240,7 @@
 
   layoutModeBtn?.addEventListener('click', () => {
     setLayoutMode(layoutMode === 'scroll' ? 'tabs' : 'scroll');
+    selectSuiteTab(activeTabId);
   });
 
   document.getElementById('scroll-top-btn')?.addEventListener('click', () => {
@@ -278,8 +283,6 @@
     const tid = mobBtn.dataset.mobileTab;
     if (tid) {
       selectSuiteTab(tid);
-      const pop = document.getElementById('mobile-modules-popover');
-      try { if (pop?.matches(':popover-open')) pop.hidePopover(); } catch (_) {}
       if (layoutMode !== 'scroll') window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
@@ -316,8 +319,8 @@
     selectSuiteTab(tabs[0].id, { updateHash: false });
   }
 
-  let savedLayoutMode = 'scroll';
-  try { savedLayoutMode = localStorage.getItem(LAYOUT_STORAGE_KEY) || 'scroll'; } catch (_) {}
+  let savedLayoutMode = 'tabs';
+  try { savedLayoutMode = localStorage.getItem(LAYOUT_STORAGE_KEY) || 'tabs'; } catch (_) {}
   setLayoutMode(savedLayoutMode, { persist: false });
   if (savedLayoutMode === 'scroll' && hashMatch && hashMatch !== tabs[0]) {
     const scrollTarget = panels.get(hashMatch.id);
